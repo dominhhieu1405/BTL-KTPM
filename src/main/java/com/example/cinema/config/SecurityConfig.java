@@ -33,76 +33,79 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Configuration
 public class SecurityConfig {
 
-    @Bean
-    PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
-
-    @Bean
-    JwtTokenService jwtTokenService(
-            @Value("${cinema.jwt.secret}") String secret,
-            @Value("${cinema.jwt.expiration-seconds}") long expirationSeconds
-    ) {
-        return new JwtTokenService(secret, expirationSeconds, Clock.systemUTC());
-    }
-
-    @Bean
-    SecurityFilterChain securityFilterChain(
-            HttpSecurity http,
-            ObjectMapper objectMapper,
-            Environment environment,
-            JwtTokenService jwtTokenService
-    ) throws Exception {
-        boolean docsPublic = environment.acceptsProfiles(Profiles.of("local", "test"));
-        var paths = PathPatternRequestMatcher.withDefaults();
-        List<RequestMatcher> publicMatchers = new ArrayList<>(List.of(
-                paths.matcher(HttpMethod.POST, "/api/v1/auth/register"),
-                paths.matcher(HttpMethod.POST, "/api/v1/auth/login"),
-                paths.matcher(HttpMethod.GET, "/actuator/health/liveness"),
-                paths.matcher(HttpMethod.GET, "/actuator/health/readiness"),
-                paths.matcher(HttpMethod.GET, "/api/v1/movies"),
-                paths.matcher(HttpMethod.GET, "/api/v1/movies/*"),
-                paths.matcher(HttpMethod.GET, "/api/v1/showtimes"),
-                paths.matcher(HttpMethod.GET, "/api/v1/showtimes/*/seats"),
-                paths.matcher(HttpMethod.GET, "/api/v1/showtimes/*")));
-        if (docsPublic) {
-            publicMatchers.addAll(List.of(
-                    paths.matcher("/swagger-ui.html"), paths.matcher("/swagger-ui/**"),
-                    paths.matcher("/v3/api-docs"), paths.matcher("/v3/api-docs/**")));
+        @Bean
+        PasswordEncoder passwordEncoder() {
+                return new BCryptPasswordEncoder();
         }
-        RequestMatcher publicRoutes = new OrRequestMatcher(publicMatchers);
-        AuthenticationEntryPoint authenticationEntryPoint = (request, response, exception) ->
-                writeError(request, response, objectMapper, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required");
-        return http
-                .csrf(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(authenticationEntryPoint)
-                        .accessDeniedHandler((request, response, exception) ->
-                                writeError(request, response, objectMapper, HttpStatus.FORBIDDEN, "FORBIDDEN", "Access is denied")))
-                .authorizeHttpRequests(authorize -> {
-                    authorize.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
-                    authorize.requestMatchers(publicRoutes).permitAll();
-                    authorize.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
-                    authorize.anyRequest().authenticated();
-                })
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenService, authenticationEntryPoint, publicRoutes),
-                        UsernamePasswordAuthenticationFilter.class)
-                .build();
-    }
 
-    private static void writeError(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            ObjectMapper objectMapper,
-            HttpStatus status,
-            String code,
-            String message
-    ) throws IOException {
-        response.setStatus(status.value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        objectMapper.writeValue(response.getOutputStream(), ErrorResponse.of(code, message, RequestIdFilter.get(request)));
-    }
+        @Bean
+        JwtTokenService jwtTokenService(
+                        @Value("${cinema.jwt.secret}") String secret,
+                        @Value("${cinema.jwt.expiration-seconds}") long expirationSeconds) {
+                return new JwtTokenService(secret, expirationSeconds, Clock.systemUTC());
+        }
+
+        @Bean
+        SecurityFilterChain securityFilterChain(
+                        HttpSecurity http,
+                        ObjectMapper objectMapper,
+                        Environment environment,
+                        JwtTokenService jwtTokenService) throws Exception {
+                boolean docsPublic = environment.acceptsProfiles(Profiles.of("local", "test"));
+                var paths = PathPatternRequestMatcher.withDefaults();
+                List<RequestMatcher> publicMatchers = new ArrayList<>(List.of(
+                                paths.matcher(HttpMethod.POST, "/api/v1/auth/register"),
+                                paths.matcher(HttpMethod.POST, "/api/v1/auth/login"),
+                                paths.matcher(HttpMethod.GET, "/actuator/health/liveness"),
+                                paths.matcher(HttpMethod.GET, "/actuator/health/readiness"),
+                                paths.matcher(HttpMethod.GET, "/api/v1/movies"),
+                                paths.matcher(HttpMethod.GET, "/api/v1/movies/*"),
+                                paths.matcher(HttpMethod.GET, "/api/v1/showtimes"),
+                                paths.matcher(HttpMethod.GET, "/api/v1/showtimes/*/seats"),
+                                paths.matcher(HttpMethod.GET, "/api/v1/showtimes/*")));
+                if (docsPublic) {
+                        publicMatchers.addAll(List.of(
+                                        paths.matcher("/swagger-ui.html"), paths.matcher("/swagger-ui/**"),
+                                        paths.matcher("/v3/api-docs"), paths.matcher("/v3/api-docs/**")));
+                }
+                RequestMatcher publicRoutes = new OrRequestMatcher(publicMatchers);
+                AuthenticationEntryPoint authenticationEntryPoint = (request, response, exception) -> writeError(
+                                request, response, objectMapper, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
+                                "Authentication is required");
+                return http
+                                .csrf(AbstractHttpConfigurer::disable)
+                                .formLogin(AbstractHttpConfigurer::disable)
+                                .httpBasic(AbstractHttpConfigurer::disable)
+                                .sessionManagement(session -> session
+                                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                .exceptionHandling(exceptions -> exceptions
+                                                .authenticationEntryPoint(authenticationEntryPoint)
+                                                .accessDeniedHandler((request, response, exception) -> writeError(
+                                                                request, response, objectMapper, HttpStatus.FORBIDDEN,
+                                                                "FORBIDDEN", "Access is denied")))
+                                .authorizeHttpRequests(authorize -> {
+                                        authorize.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                                        authorize.requestMatchers(publicRoutes).permitAll();
+                                        authorize.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
+                                        authorize.anyRequest().authenticated();
+                                })
+                                .addFilterBefore(
+                                                new JwtAuthenticationFilter(jwtTokenService, authenticationEntryPoint,
+                                                                publicRoutes),
+                                                UsernamePasswordAuthenticationFilter.class)
+                                .build();
+        }
+
+        private static void writeError(
+                        HttpServletRequest request,
+                        HttpServletResponse response,
+                        ObjectMapper objectMapper,
+                        HttpStatus status,
+                        String code,
+                        String message) throws IOException {
+                response.setStatus(status.value());
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                objectMapper.writeValue(response.getOutputStream(),
+                                ErrorResponse.of(code, message, RequestIdFilter.get(request)));
+        }
 }

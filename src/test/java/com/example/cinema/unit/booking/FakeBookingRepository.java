@@ -2,9 +2,12 @@ package com.example.cinema.unit.booking;
 
 import com.example.cinema.modules.booking.business.Booking;
 import com.example.cinema.modules.booking.business.BookingRepository;
+import com.example.cinema.modules.booking.business.BookingSummary;
 import com.example.cinema.modules.booking.business.bookingSeat;
 
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -25,8 +28,7 @@ class FakeBookingRepository implements BookingRepository {
         for (bookingSeat seat : booking.getSeats()) {
             activeBookingBySeat.put(
                     new SeatKey(booking.getShowtimeId(), seat.getSeatId()),
-                    booking.getBookingId()
-            );
+                    booking.getBookingId());
         }
         return booking;
     }
@@ -42,9 +44,13 @@ class FakeBookingRepository implements BookingRepository {
     }
 
     @Override
-    public java.util.List<Booking> findAllByUserId(UUID userId) {
+    public List<BookingSummary> findSummariesByUserId(UUID userId) {
         return bookingsById.values().stream()
                 .filter(booking -> booking.getUserId().equals(userId))
+                .sorted(Comparator.comparing(Booking::getCreatedAt).reversed())
+                .map(booking -> new BookingSummary(
+                        booking.getBookingId(),
+                        booking.getCreatedAt()))
                 .toList();
     }
 

@@ -32,16 +32,14 @@ public class BookingService {
     @Autowired
     public BookingService(
             BookingRepository bookingRepository,
-            ShowtimeModuleApi showtimeModuleApi
-    ) {
+            ShowtimeModuleApi showtimeModuleApi) {
         this(bookingRepository, showtimeModuleApi, Clock.systemUTC());
     }
 
     public BookingService(
             BookingRepository bookingRepository,
             ShowtimeModuleApi showtimeModuleApi,
-            Clock clock
-    ) {
+            Clock clock) {
         this.bookingRepository = bookingRepository;
         this.showtimeModuleApi = showtimeModuleApi;
         this.clock = clock;
@@ -84,11 +82,14 @@ public class BookingService {
         deleteBooking(booking);
     }
 
-    public List<Booking> getBookingsByUserId(UUID userId) {
+    public List<BookingSummary> getBookingsByUserId(
+            UUID userId) {
         if (userId == null) {
-            throw new IllegalArgumentException("userId must not be null");
+            throw new IllegalArgumentException(
+                    "userId must not be null");
         }
-        return bookingRepository.findAllByUserId(userId);
+
+        return bookingRepository.findSummariesByUserId(userId);
     }
 
     public Booking getBookingByUserId(UUID userId, UUID bookingId) {
@@ -119,8 +120,7 @@ public class BookingService {
 
     private List<bookingSeat> createBookingSeats(
             ShowtimeSnapshot showtime,
-            List<SeatSnapshot> seatSnapshots
-    ) {
+            List<SeatSnapshot> seatSnapshots) {
         List<bookingSeat> bookingSeats = new ArrayList<>();
         for (SeatSnapshot seatSnapshot : seatSnapshots) {
             BigDecimal price = calculateSeatPrice(showtime.basePrice(), seatSnapshot.type());
@@ -132,8 +132,7 @@ public class BookingService {
     private void validateBookingRequest(
             UUID userId,
             UUID showtimeId,
-            List<UUID> seatIds
-    ) {
+            List<UUID> seatIds) {
         if (userId == null) {
             throw new IllegalArgumentException("userId must not be null");
         }
@@ -172,8 +171,7 @@ public class BookingService {
     private void validateSeats(
             ShowtimeSnapshot showtime,
             List<SeatSnapshot> seatSnapshots,
-            List<UUID> requestedSeatIds
-    ) {
+            List<UUID> requestedSeatIds) {
         if (seatSnapshots == null || seatSnapshots.size() != requestedSeatIds.size()) {
             throw new IllegalArgumentException("Theater did not return every requested seat");
         }

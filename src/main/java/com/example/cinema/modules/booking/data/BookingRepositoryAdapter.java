@@ -2,10 +2,13 @@ package com.example.cinema.modules.booking.data;
 
 import com.example.cinema.modules.booking.business.Booking;
 import com.example.cinema.modules.booking.business.BookingRepository;
+import com.example.cinema.modules.booking.business.BookingSummary;
 import com.example.cinema.modules.booking.business.bookingSeat;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,8 +22,7 @@ class BookingRepositoryAdapter implements BookingRepository {
 
     BookingRepositoryAdapter(
             BookingJpaRepository bookingJpaRepository,
-            BookingSeatJpaRepository bookingSeatJpaRepository
-    ) {
+            BookingSeatJpaRepository bookingSeatJpaRepository) {
         this.bookingJpaRepository = bookingJpaRepository;
         this.bookingSeatJpaRepository = bookingSeatJpaRepository;
     }
@@ -51,10 +53,9 @@ class BookingRepositoryAdapter implements BookingRepository {
     }
 
     @Override
-    public List<Booking> findAllByUserId(UUID userId) {
-        return bookingJpaRepository.findAllByUserIdOrderByCreatedAtDesc(userId).stream()
-                .map(this::toBooking)
-                .toList();
+    public List<BookingSummary> findSummariesByUserId(UUID userId) {
+        return bookingJpaRepository
+                .findSummariesByUserId(userId);
     }
 
     @Override
