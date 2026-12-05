@@ -14,15 +14,18 @@ public interface BookingRepository {
             UUID bookingId,
             UUID userId);
 
-    List<BookingSummary> findSummariesByUserId(UUID userId);
+    List<BookingSummary> findSummariesByUserId(
+            UUID userId);
 
-    boolean existsByShowtimeIdAndSeatId(
+    boolean existsByShowtimeIdAndSeatIdIn(
             UUID showtimeId,
-            UUID seatId);
+            List<UUID> seatIds);
 
-    boolean existsConfirmedByShowtimeId(UUID showtimeId);
+    boolean existsConfirmedByShowtimeId(
+            UUID showtimeId);
 
-    List<UUID> findBookedSeatIds(UUID showtimeId);
+    List<UUID> findBookedSeatIds(
+            UUID showtimeId);
 
     void deleteById(UUID bookingId);
 }

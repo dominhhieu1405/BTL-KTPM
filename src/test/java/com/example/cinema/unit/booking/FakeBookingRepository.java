@@ -55,8 +55,10 @@ class FakeBookingRepository implements BookingRepository {
     }
 
     @Override
-    public boolean existsByShowtimeIdAndSeatId(UUID showtimeId, UUID seatId) {
-        return activeBookingBySeat.containsKey(new SeatKey(showtimeId, seatId));
+    public boolean existsByShowtimeIdAndSeatIdIn(UUID showtimeId, List<UUID> seatIds) {
+        return seatIds.stream()
+                .anyMatch(seatId -> activeBookingBySeat.containsKey(
+                        new SeatKey(showtimeId, seatId)));
     }
 
     @Override

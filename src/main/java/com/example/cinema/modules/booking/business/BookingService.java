@@ -6,6 +6,7 @@ import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatKind;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatSnapshot;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.ShowtimeSnapshot;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.ShowtimeState;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -64,10 +65,11 @@ public class BookingService {
     }
 
     private void validateSeatAvailable(List<UUID> seatIds, UUID showtimeId) {
-        for (UUID seatId : seatIds) {
-            if (bookingRepository.existsByShowtimeIdAndSeatId(showtimeId, seatId)) {
-                throw new IllegalArgumentException("Seat has already been booked");
-            }
+        if (bookingRepository.existsByShowtimeIdAndSeatIdIn(
+                showtimeId,
+                seatIds)) {
+            throw new IllegalArgumentException(
+                    "Seat has already been booked");
         }
     }
 

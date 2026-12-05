@@ -59,8 +59,11 @@ class BookingRepositoryAdapter implements BookingRepository {
     }
 
     @Override
-    public boolean existsByShowtimeIdAndSeatId(UUID showtimeId, UUID seatId) {
-        return bookingSeatJpaRepository.existsByShowtimeIdAndSeatId(showtimeId, seatId);
+    public boolean existsByShowtimeIdAndSeatIdIn(UUID showtimeId, List<UUID> seatIds) {
+        return bookingSeatJpaRepository
+                .existsByShowtimeIdAndSeatIdIn(
+                        showtimeId,
+                        seatIds);
     }
 
     @Override
