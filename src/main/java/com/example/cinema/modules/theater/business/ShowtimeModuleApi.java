@@ -23,7 +23,7 @@ public interface ShowtimeModuleApi {
      * its current snapshot. Booking must call this inside its write transaction
      * before validating or saving, so cancellation cannot race with a booking.
      */
-    ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId);
+    ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId, List<UUID> seatIds);
 
     /**
      * Returns the existing seats whose IDs were requested by Booking.
@@ -50,8 +50,7 @@ public interface ShowtimeModuleApi {
             Instant startsAt,
             BigDecimal basePrice,
             ShowtimeState status,
-            List<SeatSnapshot> seats
-    ) {
+            List<SeatSnapshot> seats) {
 
         public ShowtimeSnapshot {
             Objects.requireNonNull(showtimeId, "showtimeId must not be null");

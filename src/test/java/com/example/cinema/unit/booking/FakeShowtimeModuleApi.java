@@ -11,9 +11,11 @@ import java.util.UUID;
 class FakeShowtimeModuleApi implements ShowtimeModuleApi {
 
     private ShowtimeSnapshot showtimeSnapshot;
+
     private List<SeatSnapshot> seats = List.of();
 
-    void setShowtimeSnapshot(ShowtimeSnapshot showtimeSnapshot) {
+    void setShowtimeSnapshot(
+            ShowtimeSnapshot showtimeSnapshot) {
         this.showtimeSnapshot = showtimeSnapshot;
     }
 
@@ -22,28 +24,54 @@ class FakeShowtimeModuleApi implements ShowtimeModuleApi {
     }
 
     @Override
-    public ShowtimeSnapshot getShowtimeSnapshot(UUID showtimeId) {
-        if (showtimeSnapshot == null || !showtimeId.equals(showtimeSnapshot.showtimeId())) {
+    public ShowtimeSnapshot getShowtimeSnapshot(
+            UUID showtimeId) {
+        if (showtimeSnapshot == null
+                || !showtimeId.equals(
+                        showtimeSnapshot.showtimeId())) {
             return null;
         }
+
         return new ShowtimeSnapshot(
-                showtimeSnapshot.showtimeId(), showtimeSnapshot.auditoriumId(),
-                showtimeSnapshot.startsAt(), showtimeSnapshot.basePrice(),
-                showtimeSnapshot.status(), seats);
+                showtimeSnapshot.showtimeId(),
+                showtimeSnapshot.auditoriumId(),
+                showtimeSnapshot.startsAt(),
+                showtimeSnapshot.basePrice(),
+                showtimeSnapshot.status(),
+                seats);
     }
 
     @Override
-    public ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId) {
-        return getShowtimeSnapshot(showtimeId);
+    public ShowtimeSnapshot lockShowtimeForBooking(
+            UUID showtimeId,
+            List<UUID> seatIds) {
+        if (showtimeSnapshot == null
+                || !showtimeId.equals(
+                        showtimeSnapshot.showtimeId())) {
+            return null;
+        }
+
+        return new ShowtimeSnapshot(
+                showtimeSnapshot.showtimeId(),
+                showtimeSnapshot.auditoriumId(),
+                showtimeSnapshot.startsAt(),
+                showtimeSnapshot.basePrice(),
+                showtimeSnapshot.status(),
+                getSeatSnapshots(seatIds));
     }
 
     @Override
-    public List<SeatSnapshot> getSeatSnapshots(List<UUID> seatIds) {
-        return seats.stream().filter(seat -> seatIds.contains(seat.seatId())).toList();
+    public List<SeatSnapshot> getSeatSnapshots(
+            List<UUID> seatIds) {
+        return seats.stream()
+                .filter(seat -> seatIds.contains(seat.seatId()))
+                .toList();
     }
 
     @Override
-    public Optional<ShowtimeSnapshot> findShowtime(UUID showtimeId) {
-        return Optional.ofNullable(getShowtimeSnapshot(showtimeId));
+    public Optional<ShowtimeSnapshot> findShowtime(
+            UUID showtimeId) {
+        return Optional.ofNullable(
+                getShowtimeSnapshot(showtimeId));
     }
 }

@@ -5,11 +5,13 @@ import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatKind;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatSnapshot;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.ShowtimeSnapshot;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.ShowtimeState;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 
@@ -29,8 +31,7 @@ public class ShowtimeService implements ShowtimeModuleApi {
             AuditoriumRepository auditoriumRepository,
             SeatRepository seatRepository,
             MovieModuleApi movieModuleApi,
-            Clock clock
-    ) {
+            Clock clock) {
         this(showtimeRepository, auditoriumRepository, seatRepository, movieModuleApi, clock, List.of());
     }
 
@@ -40,8 +41,7 @@ public class ShowtimeService implements ShowtimeModuleApi {
             SeatRepository seatRepository,
             MovieModuleApi movieModuleApi,
             Clock clock,
-            List<ShowtimeCancellationGuard> cancellationGuards
-    ) {
+            List<ShowtimeCancellationGuard> cancellationGuards) {
         this.showtimeRepository = showtimeRepository;
         this.auditoriumRepository = auditoriumRepository;
         this.seatRepository = seatRepository;
@@ -81,8 +81,7 @@ public class ShowtimeService implements ShowtimeModuleApi {
                 command.basePrice(),
                 ShowtimeStatus.SCHEDULED,
                 now,
-                now
-        );
+                now);
         return showtimeRepository.save(showtime);
     }
 
@@ -113,8 +112,7 @@ public class ShowtimeService implements ShowtimeModuleApi {
                 showtime.basePrice(),
                 ShowtimeStatus.CANCELLED,
                 showtime.createdAt(),
-                now
-        ));
+                now));
     }
 
     @Override
@@ -127,8 +125,12 @@ public class ShowtimeService implements ShowtimeModuleApi {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId) {
-        return showtimeRepository.findByIdForUpdate(showtimeId).map(this::toSnapshot).orElse(null);
+    public ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId, List<UUID> seatIds) {
+        return showtimeRepository.findByIdForUpdate(showtimeId)
+                .map(showtime -> toSnapshot(
+                        showtime,
+                        getSeatSnapshots(seatIds)))
+                .orElse(null);
     }
 
     @Override
@@ -142,18 +144,31 @@ public class ShowtimeService implements ShowtimeModuleApi {
     }
 
     private ShowtimeSnapshot toSnapshot(Showtime showtime) {
+        var seats = seatRepository
+                .findByAuditoriumId(
+                        showtime.auditoriumId())
+                .stream()
+                .map(this::toSnapshot)
+                .toList();
+
+        return toSnapshot(showtime, seats);
+    }
+
+    private ShowtimeSnapshot toSnapshot(Showtime showtime, List<SeatSnapshot> seats) {
         return new ShowtimeSnapshot(
-                    showtime.id(),
-                    showtime.auditoriumId(),
-                    showtime.startsAt(),
-                    showtime.basePrice(),
-                    switch (showtime.status()) {
-                        case SCHEDULED -> ShowtimeState.SCHEDULED;
-                        case CANCELLED -> ShowtimeState.CANCELLED;
-                        case FINISHED -> ShowtimeState.FINISHED;
-                    },
-                    seatRepository.findByAuditoriumId(showtime.auditoriumId()).stream()
-                            .map(this::toSnapshot).toList());
+                showtime.id(),
+                showtime.auditoriumId(),
+                showtime.startsAt(),
+                showtime.basePrice(),
+                switch (showtime.status()) {
+                    case SCHEDULED ->
+                        ShowtimeState.SCHEDULED;
+                    case CANCELLED ->
+                        ShowtimeState.CANCELLED;
+                    case FINISHED ->
+                        ShowtimeState.FINISHED;
+                },
+                seats);
     }
 
     private SeatSnapshot toSnapshot(Seat seat) {

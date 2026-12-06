@@ -50,17 +50,29 @@ public class BookingService {
     public Booking createBooking(UUID userId, UUID showtimeId, List<UUID> seatIds) {
         validateBookingRequest(userId, showtimeId, seatIds);
 
-        ShowtimeSnapshot showtime = showtimeModuleApi.lockShowtimeForBooking(showtimeId);
-        List<SeatSnapshot> seatSnapshots = showtimeModuleApi.getSeatSnapshots(seatIds);
+        ShowtimeSnapshot showtime = showtimeModuleApi
+                .lockShowtimeForBooking(
+                        showtimeId,
+                        seatIds);
 
         validateShowtime(showtime, showtimeId);
-        validateSeats(showtime, seatSnapshots, seatIds);
+
+        validateSeats(showtime, seatIds);
+
         validateSeatAvailable(seatIds, showtimeId);
 
-        List<bookingSeat> bookingSeats = createBookingSeats(showtime, seatSnapshots);
+        List<bookingSeat> bookingSeats = createBookingSeats(
+                showtime,
+                showtime.seats());
+
         BigDecimal totalAmount = getTotalAmount(bookingSeats);
 
-        Booking booking = new Booking(userId, showtimeId, bookingSeats, totalAmount);
+        Booking booking = new Booking(
+                userId,
+                showtimeId,
+                bookingSeats,
+                totalAmount);
+
         return bookingRepository.save(booking);
     }
 
@@ -172,30 +184,37 @@ public class BookingService {
 
     private void validateSeats(
             ShowtimeSnapshot showtime,
-            List<SeatSnapshot> seatSnapshots,
             List<UUID> requestedSeatIds) {
-        if (seatSnapshots == null || seatSnapshots.size() != requestedSeatIds.size()) {
-            throw new IllegalArgumentException("Theater did not return every requested seat");
+        List<SeatSnapshot> seatSnapshots = showtime.seats();
+
+        if (seatSnapshots.size() != requestedSeatIds.size()) {
+            throw new IllegalArgumentException(
+                    "Theater did not return every requested seat");
         }
 
         HashSet<UUID> returnedSeatIds = new HashSet<>();
-        HashSet<UUID> showtimeSeatIds = new HashSet<>();
-        for (SeatSnapshot seat : showtime.seats()) {
-            showtimeSeatIds.add(seat.seatId());
-        }
+
         for (SeatSnapshot seatSnapshot : seatSnapshots) {
+
             if (seatSnapshot == null
                     || seatSnapshot.seatId() == null
-                    || !requestedSeatIds.contains(seatSnapshot.seatId())
-                    || !returnedSeatIds.add(seatSnapshot.seatId())) {
-                throw new IllegalArgumentException("Theater returned an invalid seat list");
+                    || !requestedSeatIds.contains(
+                            seatSnapshot.seatId())
+                    || !returnedSeatIds.add(
+                            seatSnapshot.seatId())) {
+                throw new IllegalArgumentException(
+                        "Theater returned an invalid seat list");
             }
-            if (!showtime.auditoriumId().equals(seatSnapshot.auditoriumId())
-                    || !showtimeSeatIds.contains(seatSnapshot.seatId())) {
-                throw new IllegalArgumentException("Seat does not belong to showtime auditorium");
+
+            if (!showtime.auditoriumId().equals(
+                    seatSnapshot.auditoriumId())) {
+                throw new IllegalArgumentException(
+                        "Seat does not belong to showtime auditorium");
             }
+
             if (seatSnapshot.type() == null) {
-                throw new IllegalArgumentException("Seat type is missing");
+                throw new IllegalArgumentException(
+                        "Seat type is missing");
             }
         }
     }
