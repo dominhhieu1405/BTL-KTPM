@@ -1,6 +1,9 @@
 package com.example.cinema.integration;
 
+import com.example.cinema.modules.booking.business.Booking;
+import com.example.cinema.modules.booking.business.BookingRepository;
 import com.example.cinema.modules.booking.business.BookingService;
+import com.example.cinema.modules.booking.business.bookingSeat;
 import com.example.cinema.modules.theater.business.AuditoriumService;
 import com.example.cinema.modules.theater.business.CreateAuditoriumCommand;
 import com.example.cinema.modules.theater.business.CreateShowtimeCommand;
@@ -18,8 +21,10 @@ import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -41,6 +46,9 @@ class BookingSeatCheckIntegrationTest {
 
     @Autowired
     BookingService bookings;
+
+    @Autowired
+    BookingRepository repository;
 
     @Autowired
     AuditoriumService rooms;
@@ -81,7 +89,7 @@ class BookingSeatCheckIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = { 1, 2, 4, 8 })
+    @ValueSource(ints = { 1, 2, 3, 4, 5, 6, 7, 8 })
     void checksAllSeatsOnceAndRejectsPartialConflicts(
             int count) {
         UUID user = UUID.randomUUID();
@@ -155,7 +163,46 @@ class BookingSeatCheckIntegrationTest {
 
         assertThat(SeatCheckCounter.checks.get())
                 .isEqualTo(1);
+        var saved = bookings.getBookingByUserId(
+                user,
+                booking.getBookingId());
 
+        assertThat(saved.getTotalAmount())
+                .isEqualByComparingTo(
+                        BigDecimal.TEN.multiply(
+                                BigDecimal.valueOf(count)));
+
+        assertThat(saved.getPaymentStatus())
+                .isEqualTo(booking.getPaymentStatus());
+
+        assertThat(saved.getSeats())
+                .extracting(bookingSeat::getSeatId)
+                .containsExactlyInAnyOrderElementsOf(
+                        seats.subList(0, count));
+
+        assertThat(saved.getSeats())
+                .allSatisfy(seat -> assertThat(seat.getPrice())
+                        .isEqualByComparingTo(
+                                BigDecimal.TEN));
+
+        var conflicting = new Booking(
+                user,
+                first.id(),
+                List.of(
+                        new bookingSeat(
+                                seats.get(8),
+                                BigDecimal.TEN),
+                        new bookingSeat(
+                                seats.get(count - 1),
+                                BigDecimal.TEN)),
+                new BigDecimal("20.00"));
+
+        assertThatThrownBy(() -> repository.save(conflicting)).isInstanceOf(DuplicateKeyException.class);
+
+        assertThat(
+                repository.findById(
+                        conflicting.getBookingId()))
+                .isEmpty();
         var mixed = List.of(
                 seats.get(8),
                 seats.get(count - 1));
