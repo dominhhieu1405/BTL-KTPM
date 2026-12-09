@@ -1,5 +1,6 @@
 package com.example.cinema.modules.booking.data;
 
+import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.booking.business.BookingSummary;
 
 import java.util.List;
@@ -13,7 +14,9 @@ import org.springframework.data.repository.query.Param;
 interface BookingJpaRepository
         extends JpaRepository<BookingEntity, UUID> {
 
-    boolean existsByShowtimeId(UUID showtimeId);
+    boolean existsByShowtimeIdAndStatus(
+            UUID showtimeId,
+            BookingStatus status);
 
     Optional<BookingEntity> findByIdAndUserId(
             UUID bookingId,
@@ -22,7 +25,8 @@ interface BookingJpaRepository
     @Query("""
             select new com.example.cinema.modules.booking.business.BookingSummary(
                 b.id,
-                b.createdAt
+                b.createdAt,
+                b.status
             )
             from BookingEntity b
             where b.userId = :userId

@@ -2,9 +2,11 @@ package com.example.cinema.unit.booking;
 
 import com.example.cinema.modules.booking.business.Booking;
 import com.example.cinema.modules.booking.business.BookingRepository;
+import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.booking.business.BookingSummary;
 import com.example.cinema.modules.booking.business.bookingSeat;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -50,7 +52,8 @@ class FakeBookingRepository implements BookingRepository {
                 .sorted(Comparator.comparing(Booking::getCreatedAt).reversed())
                 .map(booking -> new BookingSummary(
                         booking.getBookingId(),
-                        booking.getCreatedAt()))
+                        booking.getCreatedAt(),
+                        booking.getStatus()))
                 .toList();
     }
 
@@ -62,16 +65,22 @@ class FakeBookingRepository implements BookingRepository {
     }
 
     @Override
-    public void deleteById(UUID bookingId) {
-        Booking booking = bookingsById.remove(bookingId);
-        if (booking != null) {
-            removeActiveSeats(booking);
+    public boolean cancel(UUID bookingId, Instant cancelledAt) {
+        Booking booking = bookingsById.get(bookingId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            return false;
         }
+        bookingsById.put(bookingId, new Booking(booking.getBookingId(), booking.getUserId(), booking.getShowtimeId(),
+                booking.getSeats(), booking.getTotalAmount(), booking.getCreatedAt(), booking.getPaymentStatus(),
+                BookingStatus.CANCELLED, cancelledAt));
+        removeActiveSeats(booking);
+        return true;
     }
 
     @Override
     public boolean existsConfirmedByShowtimeId(UUID showtimeId) {
-        return bookingsById.values().stream().anyMatch(booking -> booking.getShowtimeId().equals(showtimeId));
+        return bookingsById.values().stream().anyMatch(booking ->
+                booking.getShowtimeId().equals(showtimeId) && booking.getStatus() == BookingStatus.CONFIRMED);
     }
 
     @Override

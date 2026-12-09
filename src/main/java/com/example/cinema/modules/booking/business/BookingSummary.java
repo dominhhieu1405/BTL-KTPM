@@ -5,5 +5,6 @@ import java.util.UUID;
 
 public record BookingSummary(
         UUID bookingId,
-        Instant createdAt) {
+        Instant createdAt,
+        BookingStatus status) {
 }

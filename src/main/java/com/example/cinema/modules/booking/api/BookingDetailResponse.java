@@ -1,6 +1,7 @@
 package com.example.cinema.modules.booking.api;
 
 import com.example.cinema.modules.booking.business.Booking;
+import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.booking.business.PaymentStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -15,6 +16,8 @@ public class BookingDetailResponse {
     private final BigDecimal totalAmount;
     private final PaymentStatus paymentStatus;
     private final Instant createdAt;
+    private final BookingStatus status;
+    private final Instant cancelledAt;
 
     public BookingDetailResponse(
             UUID bookingId,
@@ -22,7 +25,9 @@ public class BookingDetailResponse {
             List<BookingSeatResponse> seats,
             BigDecimal totalAmount,
             PaymentStatus paymentStatus,
-            Instant createdAt
+            Instant createdAt,
+            BookingStatus status,
+            Instant cancelledAt
     ) {
         this.bookingId = bookingId;
         this.showtimeId = showtimeId;
@@ -30,13 +35,16 @@ public class BookingDetailResponse {
         this.totalAmount = totalAmount;
         this.paymentStatus = paymentStatus;
         this.createdAt = createdAt;
+        this.status = status;
+        this.cancelledAt = cancelledAt;
     }
 
     public static BookingDetailResponse from(Booking booking) {
         return new BookingDetailResponse(
                 booking.getBookingId(), booking.getShowtimeId(),
                 booking.getSeats().stream().map(BookingSeatResponse::from).toList(),
-                booking.getTotalAmount(), booking.getPaymentStatus(), booking.getCreatedAt());
+                booking.getTotalAmount(), booking.getPaymentStatus(), booking.getCreatedAt(),
+                booking.getStatus(), booking.getCancelledAt());
     }
 
     public UUID getBookingId() { return bookingId; }
@@ -45,4 +53,6 @@ public class BookingDetailResponse {
     public BigDecimal getTotalAmount() { return totalAmount; }
     public PaymentStatus getPaymentStatus() { return paymentStatus; }
     public Instant getCreatedAt() { return createdAt; }
+    public BookingStatus getStatus() { return status; }
+    public Instant getCancelledAt() { return cancelledAt; }
 }

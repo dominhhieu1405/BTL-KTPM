@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,6 +27,7 @@ import java.util.UUID;
 public class BookingService {
 
     private static final BigDecimal VIP_MULTIPLIER = new BigDecimal("1.20");
+    private static final Duration CANCELLATION_NOTICE = Duration.ofMinutes(30);
 
     private final BookingRepository bookingRepository;
     private final ShowtimeModuleApi showtimeModuleApi;
@@ -86,14 +89,14 @@ public class BookingService {
     }
 
     @Transactional
-    public void deleteBooking(Booking booking) {
-        bookingRepository.deleteById(booking.getBookingId());
-    }
-
-    @Transactional
     public void cancelBooking(UUID userId, UUID bookingId) {
         Booking booking = getBookingByUserId(userId, bookingId);
-        deleteBooking(booking);
+        ShowtimeSnapshot showtime = showtimeModuleApi.getShowtimeSnapshot(booking.getShowtimeId());
+        Instant now = clock.instant();
+        if (now.plus(CANCELLATION_NOTICE).isAfter(showtime.startsAt())
+                || !bookingRepository.cancel(bookingId, now)) {
+            throw new IllegalArgumentException("Booking cannot be cancelled");
+        }
     }
 
     public List<BookingSummary> getBookingsByUserId(

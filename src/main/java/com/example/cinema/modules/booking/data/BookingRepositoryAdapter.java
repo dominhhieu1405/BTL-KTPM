@@ -2,10 +2,12 @@ package com.example.cinema.modules.booking.data;
 
 import com.example.cinema.modules.booking.business.Booking;
 import com.example.cinema.modules.booking.business.BookingRepository;
+import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.booking.business.BookingSummary;
 import com.example.cinema.modules.booking.business.bookingSeat;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -98,23 +100,28 @@ class BookingRepositoryAdapter implements BookingRepository {
     @Override
     public boolean existsByShowtimeIdAndSeatIdIn(UUID showtimeId, List<UUID> seatIds) {
         return bookingSeatJpaRepository
-                .existsByShowtimeIdAndSeatIdIn(
+                .existsByShowtimeIdAndSeatIdInAndReleasedAtIsNull(
                         showtimeId,
                         seatIds);
     }
 
     @Override
     @Transactional
-    public void deleteById(UUID bookingId) {
-        bookingSeatJpaRepository.deleteAllByBookingId(bookingId);
-        bookingJpaRepository.deleteById(bookingId);
+    public boolean cancel(UUID bookingId, Instant cancelledAt) {
+        Timestamp timestamp = Timestamp.from(cancelledAt);
+        int cancelled = jdbc.update(
+                "UPDATE bookings SET status = 'CANCELLED', cancelled_at = ? WHERE id = ? AND status = 'CONFIRMED'",
+                timestamp, bookingId);
+        if (cancelled == 0) {
+            return false;
+        }
+        jdbc.update("UPDATE booking_seats SET released_at = ? WHERE booking_id = ?", timestamp, bookingId);
+        return true;
     }
 
     @Override
     public boolean existsConfirmedByShowtimeId(UUID showtimeId) {
-        // Every saved booking is confirmed immediately in current persistence.
-        // payment_status is independent of confirmation and does not release seats.
-        return bookingJpaRepository.existsByShowtimeId(showtimeId);
+        return bookingJpaRepository.existsByShowtimeIdAndStatus(showtimeId, BookingStatus.CONFIRMED);
     }
 
     @Override
@@ -127,6 +134,7 @@ class BookingRepositoryAdapter implements BookingRepository {
                 .map(seat -> new bookingSeat(seat.getSeatId(), seat.getPrice()))
                 .toList();
         return new Booking(entity.getId(), entity.getUserId(), entity.getShowtimeId(), seats,
-                entity.getTotalAmount(), entity.getCreatedAt(), entity.getPaymentStatus());
+                entity.getTotalAmount(), entity.getCreatedAt(), entity.getPaymentStatus(),
+                entity.getStatus(), entity.getCancelledAt());
     }
 }

@@ -1,6 +1,7 @@
 package com.example.cinema.integration;
 
 import com.example.cinema.modules.booking.business.BookingService;
+import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.theater.business.*;
 import com.example.cinema.modules.theater.data.ShowtimeEntity;
 import com.example.cinema.modules.theater.data.ShowtimeJpaRepository;
@@ -96,6 +97,33 @@ class TheaterConcurrencyIntegrationTest {
         assertThatThrownBy(() -> showtimes.cancel(showtime.id())).isInstanceOf(ShowtimeHasBookingsException.class);
         assertThat(showtimes.findById(showtime.id()).status()).isEqualTo(ShowtimeStatus.SCHEDULED);
         assertThat(bookings.getSeatAvailability(showtime.id()).getFirst().booked()).isTrue();
+    }
+
+    @Test
+    void cancelledBookingKeepsHistoryAndReleasesSeatAndShowtime() {
+        Showtime showtime = create(start);
+        UUID seat = auditoriums.findSeats(room.id()).getFirst().id();
+        UUID cancelled = bookings.createBooking(user, showtime.id(), List.of(seat)).getBookingId();
+
+        bookings.cancelBooking(user, cancelled);
+
+        var history = bookings.getBookingByUserId(user, cancelled);
+        assertThat(history.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(history.getCancelledAt()).isNotNull();
+        assertThat(history.getSeats()).hasSize(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM booking_seats WHERE booking_id = ? AND released_at IS NOT NULL",
+                Integer.class, cancelled)).isEqualTo(1);
+        assertThat(bookings.getSeatAvailability(showtime.id()).getFirst().booked()).isFalse();
+        assertThatThrownBy(() -> bookings.cancelBooking(user, cancelled)).isInstanceOf(IllegalArgumentException.class);
+
+        UUID replacement = bookings.createBooking(user, showtime.id(), List.of(seat)).getBookingId();
+        assertThat(bookings.getBookingsByUserId(user)).extracting(item -> item.status())
+                .containsExactly(BookingStatus.CONFIRMED, BookingStatus.CANCELLED);
+        assertThatThrownBy(() -> showtimes.cancel(showtime.id())).isInstanceOf(ShowtimeHasBookingsException.class);
+
+        bookings.cancelBooking(user, replacement);
+        showtimes.cancel(showtime.id());
+        assertThat(showtimes.findById(showtime.id()).status()).isEqualTo(ShowtimeStatus.CANCELLED);
     }
 
     @Test

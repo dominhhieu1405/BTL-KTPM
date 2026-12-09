@@ -3,6 +3,7 @@ package com.example.cinema.unit.booking;
 import com.example.cinema.modules.booking.business.Booking;
 import com.example.cinema.modules.booking.business.BookingNotFoundException;
 import com.example.cinema.modules.booking.business.BookingService;
+import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatKind;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatSnapshot;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.ShowtimeSnapshot;
@@ -162,14 +163,14 @@ class BookingServiceTest {
     }
 
     @Test
-    void canBookSeatAgainAfterDeletingPreviousBooking() {
+    void canBookSeatAgainAfterCancellingPreviousBooking() {
         Booking firstBooking = bookingService.createBooking(
                 userId,
                 showtimeId,
                 List.of(standardSeatId)
         );
 
-        bookingService.deleteBooking(firstBooking);
+        bookingService.cancelBooking(userId, firstBooking.getBookingId());
 
         Booking newBooking = assertDoesNotThrow(() -> bookingService.createBooking(
                 UUID.randomUUID(),
@@ -178,7 +179,7 @@ class BookingServiceTest {
         ));
 
         assertNotNull(newBooking.getBookingId());
-        assertEquals(1, bookingRepository.getBookingCount());
+        assertEquals(2, bookingRepository.getBookingCount());
     }
 
     @Test
@@ -190,8 +191,36 @@ class BookingServiceTest {
         assertEquals(1, bookingRepository.getBookingCount());
 
         bookingService.cancelBooking(userId, booking.getBookingId());
-        assertEquals(0, bookingRepository.getBookingCount());
+        Booking cancelled = bookingService.getBookingByUserId(userId, booking.getBookingId());
+        assertEquals(BookingStatus.CANCELLED, cancelled.getStatus());
+        assertEquals(NOW, cancelled.getCancelledAt());
         assertDoesNotThrow(() -> bookingService.createBooking(UUID.randomUUID(), showtimeId, List.of(standardSeatId)));
+    }
+
+    @Test
+    void rejectsCancellingTwice() {
+        Booking booking = bookingService.createBooking(userId, showtimeId, List.of(standardSeatId));
+        bookingService.cancelBooking(userId, booking.getBookingId());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.cancelBooking(userId, booking.getBookingId()));
+    }
+
+    @Test
+    void allowsCancellationExactlyThirtyMinutesBeforeStart() {
+        Booking booking = bookShowtimeStartingAt(NOW.plusSeconds(1_800));
+
+        assertDoesNotThrow(() -> bookingService.cancelBooking(userId, booking.getBookingId()));
+    }
+
+    @Test
+    void rejectsCancellationLessThanThirtyMinutesBeforeStart() {
+        Booking booking = bookShowtimeStartingAt(NOW.plusSeconds(1_799));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bookingService.cancelBooking(userId, booking.getBookingId()));
+        assertEquals(BookingStatus.CONFIRMED,
+                bookingService.getBookingByUserId(userId, booking.getBookingId()).getStatus());
     }
 
     @Test
@@ -209,7 +238,7 @@ class BookingServiceTest {
         Booking booking = bookingService.createBooking(userId, showtimeId, List.of(standardSeatId));
         assertThrows(com.example.cinema.modules.theater.business.ShowtimeHasBookingsException.class,
                 () -> guard.checkCancellationAllowed(showtimeId));
-        bookingService.deleteBooking(booking);
+        bookingService.cancelBooking(userId, booking.getBookingId());
         assertDoesNotThrow(() -> guard.checkCancellationAllowed(showtimeId));
     }
 
@@ -223,5 +252,11 @@ class BookingServiceTest {
         assertEquals(false, seats.get(1).booked());
         assertThrows(com.example.cinema.modules.theater.business.ShowtimeNotFoundException.class,
                 () -> bookingService.getSeatAvailability(UUID.randomUUID()));
+    }
+
+    private Booking bookShowtimeStartingAt(Instant startsAt) {
+        theaterApi.setShowtimeSnapshot(new ShowtimeSnapshot(showtimeId, auditoriumId, startsAt,
+                new BigDecimal("100000.00"), ShowtimeState.SCHEDULED, List.of()));
+        return bookingService.createBooking(userId, showtimeId, List.of(standardSeatId));
     }
 }

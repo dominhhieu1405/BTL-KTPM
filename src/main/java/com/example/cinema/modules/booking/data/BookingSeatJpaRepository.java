@@ -13,15 +13,14 @@ interface BookingSeatJpaRepository
             select s.seatId
             from BookingSeatEntity s
             where s.showtimeId = :showtimeId
+              and s.releasedAt is null
             """)
     List<UUID> findBookedSeatIds(UUID showtimeId);
 
     List<BookingSeatEntity> findAllByBookingId(
             UUID bookingId);
 
-    boolean existsByShowtimeIdAndSeatIdIn(
+    boolean existsByShowtimeIdAndSeatIdInAndReleasedAtIsNull(
             UUID showtimeId,
             List<UUID> seatIds);
-
-    void deleteAllByBookingId(UUID bookingId);
 }

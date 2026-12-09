@@ -1,5 +1,6 @@
 package com.example.cinema.modules.booking.business;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,5 +28,7 @@ public interface BookingRepository {
     List<UUID> findBookedSeatIds(
             UUID showtimeId);
 
-    void deleteById(UUID bookingId);
+    boolean cancel(
+            UUID bookingId,
+            Instant cancelledAt);
 }
