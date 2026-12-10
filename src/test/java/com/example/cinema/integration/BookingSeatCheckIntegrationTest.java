@@ -3,6 +3,7 @@ package com.example.cinema.integration;
 import com.example.cinema.modules.booking.business.Booking;
 import com.example.cinema.modules.booking.business.BookingRepository;
 import com.example.cinema.modules.booking.business.BookingService;
+import com.example.cinema.modules.booking.business.SeatAlreadyBookedException;
 import com.example.cinema.modules.booking.business.bookingSeat;
 import com.example.cinema.modules.theater.business.AuditoriumService;
 import com.example.cinema.modules.theater.business.CreateAuditoriumCommand;
@@ -24,7 +25,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -197,7 +197,7 @@ class BookingSeatCheckIntegrationTest {
                                 BigDecimal.TEN)),
                 new BigDecimal("20.00"));
 
-        assertThatThrownBy(() -> repository.save(conflicting)).isInstanceOf(DuplicateKeyException.class);
+        assertThatThrownBy(() -> repository.save(conflicting)).isInstanceOf(SeatAlreadyBookedException.class);
 
         assertThat(
                 repository.findById(
@@ -211,8 +211,7 @@ class BookingSeatCheckIntegrationTest {
                 user,
                 first.id(),
                 mixed))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Seat has already been booked");
+                .isInstanceOf(SeatAlreadyBookedException.class);
 
         assertThat(
                 jdbc.queryForObject(

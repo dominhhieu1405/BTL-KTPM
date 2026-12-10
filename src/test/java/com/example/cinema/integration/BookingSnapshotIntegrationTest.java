@@ -1,6 +1,7 @@
 package com.example.cinema.integration;
 
 import com.example.cinema.modules.booking.business.BookingService;
+import com.example.cinema.modules.booking.business.SeatNotFoundException;
 import com.example.cinema.modules.theater.business.AuditoriumService;
 import com.example.cinema.modules.theater.business.CreateAuditoriumCommand;
 import com.example.cinema.modules.theater.business.CreateShowtimeCommand;
@@ -89,7 +90,6 @@ class BookingSnapshotIntegrationTest {
                                 .isInstanceOf(IllegalArgumentException.class)
                                 .hasMessage("Seat does not belong to showtime auditorium");
                 assertThatThrownBy(() -> bookings.createBooking(user, first.id(), List.of(UUID.randomUUID())))
-                                .isInstanceOf(IllegalArgumentException.class)
-                                .hasMessage("Theater did not return every requested seat");
+                                .isInstanceOf(SeatNotFoundException.class);
         }
 }

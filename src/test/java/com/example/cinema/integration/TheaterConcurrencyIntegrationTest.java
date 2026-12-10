@@ -1,5 +1,6 @@
 package com.example.cinema.integration;
 
+import com.example.cinema.modules.booking.business.BookingCannotBeCancelledException;
 import com.example.cinema.modules.booking.business.BookingService;
 import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.theater.business.*;
@@ -114,7 +115,8 @@ class TheaterConcurrencyIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM booking_seats WHERE booking_id = ? AND released_at IS NOT NULL",
                 Integer.class, cancelled)).isEqualTo(1);
         assertThat(bookings.getSeatAvailability(showtime.id()).getFirst().booked()).isFalse();
-        assertThatThrownBy(() -> bookings.cancelBooking(user, cancelled)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> bookings.cancelBooking(user, cancelled))
+                .isInstanceOf(BookingCannotBeCancelledException.class);
 
         UUID replacement = bookings.createBooking(user, showtime.id(), List.of(seat)).getBookingId();
         assertThat(bookings.getBookingsByUserId(user)).extracting(item -> item.status())

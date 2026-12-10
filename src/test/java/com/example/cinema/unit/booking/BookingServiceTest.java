@@ -1,9 +1,12 @@
 package com.example.cinema.unit.booking;
 
 import com.example.cinema.modules.booking.business.Booking;
+import com.example.cinema.modules.booking.business.BookingCannotBeCancelledException;
 import com.example.cinema.modules.booking.business.BookingNotFoundException;
 import com.example.cinema.modules.booking.business.BookingService;
 import com.example.cinema.modules.booking.business.BookingStatus;
+import com.example.cinema.modules.booking.business.SeatAlreadyBookedException;
+import com.example.cinema.modules.booking.business.SeatNotFoundException;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatKind;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.SeatSnapshot;
 import com.example.cinema.modules.theater.business.ShowtimeModuleApi.ShowtimeSnapshot;
@@ -142,7 +145,7 @@ class BookingServiceTest {
                 new SeatSnapshot(UUID.randomUUID(), auditoriumId, "A", 1, SeatKind.STANDARD)
         ));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(SeatNotFoundException.class,
                 () -> bookingService.createBooking(userId, showtimeId, List.of(standardSeatId)));
     }
 
@@ -150,7 +153,7 @@ class BookingServiceTest {
     void rejectsSeatThatTheaterDoesNotReturn() {
         UUID unknownSeatId = UUID.randomUUID();
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(SeatNotFoundException.class,
                 () -> bookingService.createBooking(userId, showtimeId, List.of(unknownSeatId)));
     }
 
@@ -158,7 +161,7 @@ class BookingServiceTest {
     void rejectsSeatAlreadyBookedForSameShowtime() {
         bookingService.createBooking(userId, showtimeId, List.of(standardSeatId));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(SeatAlreadyBookedException.class,
                 () -> bookingService.createBooking(UUID.randomUUID(), showtimeId, List.of(standardSeatId)));
     }
 
@@ -202,7 +205,7 @@ class BookingServiceTest {
         Booking booking = bookingService.createBooking(userId, showtimeId, List.of(standardSeatId));
         bookingService.cancelBooking(userId, booking.getBookingId());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BookingCannotBeCancelledException.class,
                 () -> bookingService.cancelBooking(userId, booking.getBookingId()));
     }
 
@@ -217,7 +220,7 @@ class BookingServiceTest {
     void rejectsCancellationLessThanThirtyMinutesBeforeStart() {
         Booking booking = bookShowtimeStartingAt(NOW.plusSeconds(1_799));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BookingCannotBeCancelledException.class,
                 () -> bookingService.cancelBooking(userId, booking.getBookingId()));
         assertEquals(BookingStatus.CONFIRMED,
                 bookingService.getBookingByUserId(userId, booking.getBookingId()).getStatus());

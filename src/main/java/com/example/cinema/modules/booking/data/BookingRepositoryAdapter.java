@@ -4,6 +4,7 @@ import com.example.cinema.modules.booking.business.Booking;
 import com.example.cinema.modules.booking.business.BookingRepository;
 import com.example.cinema.modules.booking.business.BookingStatus;
 import com.example.cinema.modules.booking.business.BookingSummary;
+import com.example.cinema.modules.booking.business.SeatAlreadyBookedException;
 import com.example.cinema.modules.booking.business.bookingSeat;
 
 import java.sql.Timestamp;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,25 +60,32 @@ class BookingRepositoryAdapter implements BookingRepository {
                 Timestamp.from(booking.getCreatedAt()),
                 booking.getPaymentStatus().name());
 
-        jdbc.batchUpdate("""
-                INSERT INTO booking_seats (
-                    id,
-                    booking_id,
-                    showtime_id,
-                    seat_id,
-                    price
-                )
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                booking.getSeats(),
-                booking.getSeats().size(),
-                (ps, seat) -> {
-                    ps.setObject(1, UUID.randomUUID());
-                    ps.setObject(2, booking.getBookingId());
-                    ps.setObject(3, booking.getShowtimeId());
-                    ps.setObject(4, seat.getSeatId());
-                    ps.setBigDecimal(5, seat.getPrice());
-                });
+        try {
+            jdbc.batchUpdate("""
+                    INSERT INTO booking_seats (
+                        id,
+                        booking_id,
+                        showtime_id,
+                        seat_id,
+                        price
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    booking.getSeats(),
+                    booking.getSeats().size(),
+                    (ps, seat) -> {
+                        ps.setObject(1, UUID.randomUUID());
+                        ps.setObject(2, booking.getBookingId());
+                        ps.setObject(3, booking.getShowtimeId());
+                        ps.setObject(4, seat.getSeatId());
+                        ps.setBigDecimal(5, seat.getPrice());
+                    });
+        } catch (DuplicateKeyException exception) {
+            if (exception.getMessage().contains("uq_active_showtime_seat")) {
+                throw new SeatAlreadyBookedException();
+            }
+            throw exception;
+        }
 
         return booking;
     }

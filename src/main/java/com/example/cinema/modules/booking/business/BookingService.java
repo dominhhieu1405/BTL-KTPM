@@ -83,8 +83,7 @@ public class BookingService {
         if (bookingRepository.existsByShowtimeIdAndSeatIdIn(
                 showtimeId,
                 seatIds)) {
-            throw new IllegalArgumentException(
-                    "Seat has already been booked");
+            throw new SeatAlreadyBookedException();
         }
     }
 
@@ -95,7 +94,7 @@ public class BookingService {
         Instant now = clock.instant();
         if (now.plus(CANCELLATION_NOTICE).isAfter(showtime.startsAt())
                 || !bookingRepository.cancel(bookingId, now)) {
-            throw new IllegalArgumentException("Booking cannot be cancelled");
+            throw new BookingCannotBeCancelledException();
         }
     }
 
@@ -169,7 +168,7 @@ public class BookingService {
 
     private void validateShowtime(ShowtimeSnapshot showtime, UUID showtimeId) {
         if (showtime == null || !showtimeId.equals(showtime.showtimeId())) {
-            throw new IllegalArgumentException("Showtime was not found");
+            throw new ShowtimeNotFoundException(showtimeId);
         }
         if (showtime.status() != ShowtimeState.SCHEDULED) {
             throw new IllegalArgumentException("Showtime is not available for booking");
@@ -191,8 +190,7 @@ public class BookingService {
         List<SeatSnapshot> seatSnapshots = showtime.seats();
 
         if (seatSnapshots.size() != requestedSeatIds.size()) {
-            throw new IllegalArgumentException(
-                    "Theater did not return every requested seat");
+            throw new SeatNotFoundException();
         }
 
         HashSet<UUID> returnedSeatIds = new HashSet<>();
