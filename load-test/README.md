@@ -43,6 +43,19 @@ Booking hiện trả các booking của user đã đăng nhập tại `GET /api/
 k6 run --include-system-env-vars load-test/booking.js
 ~~~
 
+## Đặt/hủy liên tục và danh sách vé
+
+`booking-write.js` đặt rồi hủy vé liên tục, không nghỉ giữa các lượt. Mỗi VU giữ một nhóm ghế riêng, mặc định 8 ghế mỗi vé (đổi bằng `SEATS_PER_BOOKING`); 38 VU dùng chung một suất chiếu trong phòng 304 ghế. Throughput chỉ tính request đặt vé.
+
+`booking-list.js` đọc danh sách vé của 10 user, mỗi user có sẵn 20 vé do `seed.mjs` tạo.
+
+Hai kịch bản này và `movie-read` chạy được tới 400 VU để tìm điểm bão hòa:
+
+~~~bash
+python load-test/run-baseline.py --scenario booking-write --levels 50 100 200 400 --api-pid "$API_PID" --database-pid "$DATABASE_PID"
+python load-test/run-baseline.py --scenario booking-list --levels 50 100 200 400 --api-pid "$API_PID" --database-pid "$DATABASE_PID"
+~~~
+
 ## Tranh ghế
 
 Mỗi lượt dùng nhiều user tranh đúng một ghế: kỳ vọng một 201 và N−1 lỗi 409 có mã `SEAT_ALREADY_BOOKED`. Dùng `CONTENTION_RUN_INDEX` khác nhau từ 1 tới 9 để mỗi lượt có ghế mới. Giữ booking thắng lại để đối chiếu PostgreSQL bằng `verify-contention.sql`; sau khi đã lưu bằng chứng mới dọn dữ liệu lượt thử.

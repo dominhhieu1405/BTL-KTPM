@@ -13,7 +13,9 @@ const id=index=>'00000000-0000-0000-0000-'+String(index).padStart(12,'0');
 const loadUsers=Array.from({length:6},(_,index)=>({userId:id(100+index),token:'user-'+index,seatId:id(200+index)}));
 const contenders=Array.from({length:3},(_,index)=>({userId:id(300+index),token:'contender-'+index}));
 const saved={movieIds:[id(1)],showtimeId:id(2),showtimeDate:'2026-10-29',contentionShowtimeId:id(3),
-    contentionSeatIds:Array.from({length:9},(_,index)=>id(4+index)),loadUsers,contenders};
+    contentionSeatIds:Array.from({length:9},(_,index)=>id(4+index)),loadUsers,contenders,
+    writeShowtimeIds:[id(400)],writeSeatIds:Array.from({length:24},(_,index)=>id(500+index)),
+    bookingsPerListUser:1,listUsers:[{userId:id(600),token:'list-user'}]};
 let mode='normal',sequence=1000,wrongOwner=0,created=0,movieCreated=0;
 const bookings=new Map();
 const movies=new Map([[id(1),{id:id(1),title:'Fixture movie',durationMinutes:120,posterUrl:null}]]);
@@ -26,7 +28,7 @@ const server=http.createServer(async(req,res)=>{
         return reply(user?200:401,{data:user?{id:user.userId,role:'CUSTOMER'}:null});
     }
     if(req.method==='GET' && url.pathname==='/api/v1/bookings')
-        return reply(200,[...bookings.values()].filter(value=>value.token===token).map(value=>({bookingId:value.bookingId,createdAt:'2026-10-27T00:00:00Z'})));
+        return reply(200,[...bookings.values()].filter(value=>value.token===token).map(value=>({bookingId:value.bookingId,createdAt:'2026-10-27T00:00:00Z',status:value.status})));
     if(req.method==='GET' && url.pathname==='/api/v1/movies') return reply(200,{data:[...movies.values()],meta:{totalPages:1}});
     if(req.method==='GET' && url.pathname.startsWith('/api/v1/movies/')) {
         const movie=movies.get(url.pathname.split('/').pop());
@@ -59,15 +61,17 @@ const server=http.createServer(async(req,res)=>{
         if(existing && mode!=='all-win') return reply(409,{error:{code:mode==='wrong-code'?'DATA_CONFLICT':'SEAT_ALREADY_BOOKED'}});
         const bookingId=id(sequence++);
         const booking={bookingId,token,showtimeId:body.showtimeId,seatId:body.seatIds[0],status:'CONFIRMED'};
-        bookings.set(bookingId,booking);created++;return reply(201,{data:booking});
+        bookings.set(bookingId,booking);created++;return reply(201,booking);
     }
     if(req.method==='DELETE' && url.pathname.startsWith('/api/v1/bookings/')) {
         const booking=bookings.get(url.pathname.split('/').pop());
         if(!booking || booking.token!==token) {wrongOwner++;return reply(403,{error:{code:'FORBIDDEN'}});}
+        if(booking.status==='CANCELLED') return reply(409,{error:{code:'BOOKING_CANNOT_BE_CANCELLED'}});
         booking.status='CANCELLED';return reply(204);
     }
     reply(404,{error:{code:'NOT_FOUND'}});
 });
+server.keepAliveTimeout=60000;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const base='http://127.0.0.1:'+server.address().port;
 fs.mkdirSync('load-test/results',{recursive:true});
@@ -90,12 +94,16 @@ try {
     assert.equal(wrongOwner,0,'warmup state must not cancel another measurement user booking');
     assert(created>0,'normal script must actually create bookings');
     assert([...bookings.values()].every(value=>value.status==='CANCELLED'),'normal run must cleanup all fixture bookings');
+    await run('booking-write','booking-write',0);
+    assert([...bookings.values()].every(value=>value.status==='CANCELLED'),'write run must release its seats');
+    bookings.set(id(700),{bookingId:id(700),token:'list-user',status:'CONFIRMED'});
+    await run('booking-list','booking-list',0);
     for(const scenario of ['normal','all-win','wrong-code']) {
         bookings.clear();mode=scenario;
         await run('contention-'+scenario,'contention',scenario==='normal'?0:99);
     }
     fs.writeFileSync('load-test/results/client-check.json',JSON.stringify({kind:'HTTP stub, not Booking/DB integration',results},null,2));
-    console.log('Six k6 client scenarios passed, including rejection of multiple winners and wrong conflict codes.');
+    console.log('Eight k6 client scenarios passed, including rejection of multiple winners and wrong conflict codes.');
 } finally {
     server.close();fs.unlinkSync(fixtureFile);fs.rmdirSync(temp);
 }

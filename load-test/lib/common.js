@@ -75,6 +75,7 @@ export function cleanupUsers(users) {
         if (response.status !== 200 || !Array.isArray(bookings)) fail('Cannot list bookings for cleanup');
         for (const booking of bookings) {
             if (!booking.bookingId) fail('Booking list did not return bookingId');
+            if (booking.status === 'CANCELLED') continue;
             const cancelled = request('DELETE', '/api/v1/bookings/' + booking.bookingId, null,
                 user.token, [204], 'cleanup', 'cleanup');
             if (cancelled.status !== 204) fail('Fixture booking cleanup failed');
@@ -83,13 +84,17 @@ export function cleanupUsers(users) {
 }
 export function summary(name, result) {
     const metric = key => result.metrics[key] ? result.metrics[key].values : {};
-    const sustained = name === 'movie-read' || name === 'booking';
+    const models = {
+        'movie-read': 'closed loop; one Movie request per iteration; think time 100ms',
+        booking: 'closed loop; one business request per iteration; think time 100ms',
+        'booking-write': 'closed loop; create then cancel one booking per iteration; no think time',
+        'booking-list': 'closed loop; one booking list request per iteration; think time 100ms'
+    };
+    const sustained = name in models;
     const metadata = { script: name, measuredAt: new Date().toISOString(), baseUrl: BASE,
         gitCommit: __ENV.GIT_COMMIT || 'not recorded', vus: name === 'smoke' ? 1 : VUS, warmupSeconds: sustained ? WARMUP : 0,
         durationSeconds: sustained ? DURATION : null, measuredThroughput: sustained ? (metric('measured_requests').count || 0) / DURATION : null,
-        model: name === 'movie-read' ? 'closed loop; one Movie request per iteration; think time 100ms'
-            : name === 'booking' ? 'closed loop; one business request per iteration; think time 100ms'
-                : 'functional or one-shot contention check',
+        model: models[name] || 'functional or one-shot contention check',
         resources: 'collect separately; not included in k6 metrics' };
     const files = { stdout: name + ': measured requests=' + (metric('measured_requests').count || 0) +
         ', GET p95=' + (metric('measured_read_latency')['p(95)'] || 0).toFixed(2) + 'ms' +

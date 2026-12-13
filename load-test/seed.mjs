@@ -44,14 +44,32 @@ if(full) {
     const seats=[...room.seats].sort((a,b)=>a.number-b.number);
     if(seats.length<2*vus+9) throw new Error('Room response does not contain enough seats');
     saved.contentionSeatIds=seats.slice(2*vus,2*vus+9).map(seat=>seat.id);
-    saved.loadUsers=[];saved.contenders=[];
+    const rows=Array.from({length:19},(_,index)=>({row:String.fromCharCode(65+index),from:1,to:16,type:'STANDARD'}));
+    const writeRoom=await api('POST','/api/v1/admin/auditoriums',{name:prefix+'-write',seatLayout:rows},admin,201);
+    const writeShowtimes=[];
+    for(let index=0;index<13;index++) {
+        writeShowtimes.push(await api('POST','/api/v1/admin/showtimes',{movieId:saved.movieIds.at(-1),auditoriumId:writeRoom.id,
+            startsAt:new Date(start.getTime()+index*3*3600000).toISOString(),basePrice:90000},admin,201));
+    }
+    const listShowtime=writeShowtimes.pop();
+    saved.writeShowtimeIds=writeShowtimes.map(item=>item.id);
+    saved.writeSeatIds=writeRoom.seats.map(seat=>seat.id);
+    saved.bookingsPerListUser=20;
+    saved.loadUsers=[];saved.contenders=[];saved.listUsers=[];
     const password=process.env.LOAD_PASSWORD || 'load-test-123';
-    for(let index=0;index<3*vus;index++) {
+    for(let index=0;index<3*vus+10;index++) {
         const username=prefix+'-'+index;
         const user=await api('POST','/api/v1/auth/register',{username,password},undefined,201);
         const login=await api('POST','/api/v1/auth/login',{username,password});
         const entry={userId:user.id,username,token:login.accessToken};
-        if(index<2*vus) saved.loadUsers.push({...entry,seatId:seats[index].id});else saved.contenders.push(entry);
+        if(index<2*vus) saved.loadUsers.push({...entry,seatId:seats[index].id});
+        else if(index<3*vus) saved.contenders.push(entry);
+        else {
+            const first=(index-3*vus)*saved.bookingsPerListUser;
+            for(const seatId of saved.writeSeatIds.slice(first,first+saved.bookingsPerListUser))
+                await api('POST','/api/v1/bookings',{showtimeId:listShowtime.id,seatIds:[seatId]},entry.token,201);
+            saved.listUsers.push(entry);
+        }
         persist();
     }
 }

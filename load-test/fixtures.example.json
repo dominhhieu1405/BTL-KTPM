@@ -22,5 +22,11 @@
   ],
   "contenders": [
     {"userId":"00000000-0000-0000-0000-000000000103","token":"REPLACE_AFTER_SEED"}
+  ],
+  "writeShowtimeIds": ["00000000-0000-0000-0000-000000000012"],
+  "writeSeatIds": ["00000000-0000-0000-0000-000000000030"],
+  "bookingsPerListUser": 20,
+  "listUsers": [
+    {"userId":"00000000-0000-0000-0000-000000000104","token":"REPLACE_AFTER_SEED"}
   ]
 }

@@ -28,8 +28,8 @@ export default function () {
     const response = request('POST','/api/v1/bookings',{ showtimeId: saved.contentionShowtimeId,
         seatIds: [saved.contentionSeatIds[runIndex-1]] },user.token,[201,409],'contention');
     const body = parse(response);
-    const bookingId = body && body.data && (body.data.bookingId || body.data.id);
-    const won = response.status === 201 && !!bookingId;
+    const booking = data(response);
+    const won = response.status === 201 && !!(booking && booking.bookingId);
     const lost = response.status === 409 && body && body.error && body.error.code === 'SEAT_ALREADY_BOOKED';
     winners.add(won ? 1 : 0); losers.add(lost ? 1 : 0); unexpected.add(won || lost ? 0 : 1);
     check(response, { 'One winner or documented seat conflict': () => !!(won || lost) });

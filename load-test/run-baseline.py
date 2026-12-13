@@ -12,6 +12,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOAD = ROOT / "load-test"
+SUSTAINED = ("movie-read", "booking", "booking-write", "booking-list")
 
 
 def git_value(*args):
@@ -125,15 +126,16 @@ def sample_resources(k6_pid, api_pid, db_pid, writer, previous, previous_time, c
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenario", choices=("movie-read", "booking", "contention"), default="booking")
+    parser.add_argument("--scenario", choices=(*SUSTAINED, "contention"), default="booking")
     parser.add_argument("--k6", default=os.environ.get("K6", "k6"))
     parser.add_argument("--levels", type=int, nargs="+", default=(10, 25, 50))
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--api-pid", type=int, default=int(os.environ.get("API_PID", "0")))
     parser.add_argument("--database-pid", type=int, default=int(os.environ.get("DATABASE_PID", "0")))
     args = parser.parse_args()
-    if args.repeats < 3 or any(level < 1 or level > 50 for level in args.levels):
-        parser.error("use at least three repeats and VU levels from 1 to 50")
+    max_level = 50 if args.scenario in ("booking", "contention") else 400
+    if args.repeats < 3 or any(level < 1 or level > max_level for level in args.levels):
+        parser.error(f"use at least three repeats and VU levels from 1 to {max_level}")
     if args.scenario == "contention" and len(args.levels) * args.repeats > 9:
         parser.error("contention fixture has nine independent seats; use the default 10/25/50 levels and three repeats")
     if not pathlib.Path("/proc/self/stat").exists():
@@ -154,8 +156,8 @@ def main():
         "scenario": args.scenario,
         "levels": args.levels,
         "repeats": args.repeats,
-        "warmupSeconds": 30 if args.scenario in ("movie-read", "booking") else 0,
-        "measureSeconds": 120 if args.scenario in ("movie-read", "booking") else "one iteration per VU",
+        "warmupSeconds": 30 if args.scenario in SUSTAINED else 0,
+        "measureSeconds": 120 if args.scenario in SUSTAINED else "one iteration per VU",
         "cpuModel": cpu_model(),
         "logicalCpuCount": cpu_count,
         "containerCpuQuota": cpu_quota,
@@ -182,8 +184,8 @@ def main():
             env = os.environ.copy()
             env.update({
                 "VUS": str(level),
-                "WARMUP_SECONDS": "30" if args.scenario in ("movie-read", "booking") else "0",
-                "DURATION_SECONDS": "120" if args.scenario in ("movie-read", "booking") else "1",
+                "WARMUP_SECONDS": "30" if args.scenario in SUSTAINED else "0",
+                "DURATION_SECONDS": "120" if args.scenario in SUSTAINED else "1",
                 "GIT_COMMIT": commit,
                 "SUMMARY_PATH": str(summary_path),
             })
