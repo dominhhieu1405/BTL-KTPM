@@ -9,6 +9,7 @@ import com.example.cinema.modules.booking.business.bookingSeat;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,6 +61,10 @@ class BookingRepositoryAdapter implements BookingRepository {
                 Timestamp.from(booking.getCreatedAt()),
                 booking.getPaymentStatus().name());
 
+        // Concurrent bookings must insert seats in the same order to avoid deadlocks.
+        List<bookingSeat> seats = booking.getSeats().stream()
+                .sorted(Comparator.comparing(bookingSeat::getSeatId))
+                .toList();
         try {
             jdbc.batchUpdate("""
                     INSERT INTO booking_seats (
@@ -71,8 +76,8 @@ class BookingRepositoryAdapter implements BookingRepository {
                     )
                     VALUES (?, ?, ?, ?, ?)
                     """,
-                    booking.getSeats(),
-                    booking.getSeats().size(),
+                    seats,
+                    seats.size(),
                     (ps, seat) -> {
                         ps.setObject(1, UUID.randomUUID());
                         ps.setObject(2, booking.getBookingId());

@@ -126,7 +126,7 @@ public class ShowtimeService implements ShowtimeModuleApi {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId, List<UUID> seatIds) {
-        return showtimeRepository.findByIdForUpdate(showtimeId)
+        return showtimeRepository.findByIdForShare(showtimeId)
                 .map(showtime -> toSnapshot(
                         showtime,
                         getSeatSnapshots(seatIds)))

@@ -1,6 +1,9 @@
 package com.example.cinema.integration;
 
+import com.example.cinema.modules.booking.business.Booking;
+import com.example.cinema.modules.booking.business.BookingRepository;
 import com.example.cinema.modules.booking.business.BookingService;
+import com.example.cinema.modules.booking.business.bookingSeat;
 import com.example.cinema.modules.theater.business.AuditoriumService;
 import com.example.cinema.modules.theater.business.CreateAuditoriumCommand;
 import com.example.cinema.modules.theater.business.CreateShowtimeCommand;
@@ -17,7 +20,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -43,6 +46,8 @@ class BookingConcurrencyIntegrationTest {
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
 
     @Autowired BookingService bookings;
+    @Autowired BookingRepository repository;
+    @Autowired TransactionTemplate transaction;
     @Autowired AuditoriumService rooms;
     @Autowired ShowtimeService showtimes;
     @Autowired JdbcTemplate jdbc;
@@ -92,20 +97,54 @@ class BookingConcurrencyIntegrationTest {
         assertThat(activeSeats()).isEqualTo(seats.size());
     }
 
+    @Test
+    void savingSameSeatsInOppositeOrderDoesNotDeadlock() throws Exception {
+        List<UUID> users = List.of(createUser(), createUser());
+        List<bookingSeat> ordered = seats.stream().map(seat -> new bookingSeat(seat, BigDecimal.TEN)).toList();
+
+        for (int attempt = 0; attempt < 20; attempt++) {
+            assertThat(runTogether(List.of(
+                    () -> repository.save(new Booking(users.getFirst(), showtime, ordered, BigDecimal.TEN)),
+                    () -> repository.save(new Booking(users.getLast(), showtime, ordered.reversed(), BigDecimal.TEN)))))
+                    .containsExactlyInAnyOrder("OK", "SeatAlreadyBookedException");
+            jdbc.update("UPDATE booking_seats SET released_at = now() WHERE showtime_id = ?", showtime);
+        }
+    }
+
+    @Test
+    void bookingAnotherSeatDoesNotWaitForAnOpenBooking() {
+        UUID first = createUser();
+        UUID second = createUser();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            transaction.executeWithoutResult(status -> {
+                bookings.createBooking(first, showtime, List.of(seats.getFirst()));
+                assertThat(executor.submit(() -> bookings.createBooking(second, showtime, List.of(seats.getLast()))))
+                        .succeedsWithin(Duration.ofSeconds(5));
+            });
+        }
+        assertThat(activeSeats()).isEqualTo(2);
+    }
+
     private List<String> bookTogether(List<List<UUID>> requests) throws Exception {
-        List<UUID> users = Stream.generate(this::createUser).limit(requests.size()).toList();
-        var ready = new CountDownLatch(requests.size());
+        List<Runnable> actions = new ArrayList<>();
+        for (List<UUID> seatIds : requests) {
+            UUID user = createUser();
+            actions.add(() -> bookings.createBooking(user, showtime, seatIds));
+        }
+        return runTogether(actions);
+    }
+
+    private List<String> runTogether(List<Runnable> actions) throws Exception {
+        var ready = new CountDownLatch(actions.size());
         var go = new CountDownLatch(1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<String>> futures = new ArrayList<>();
-            for (int index = 0; index < requests.size(); index++) {
-                UUID user = users.get(index);
-                List<UUID> seatIds = requests.get(index);
+            for (Runnable action : actions) {
                 futures.add(executor.submit(() -> {
                     ready.countDown();
                     go.await();
                     try {
-                        bookings.createBooking(user, showtime, seatIds);
+                        action.run();
                         return "OK";
                     } catch (RuntimeException failure) {
                         return failure.getClass().getSimpleName();
