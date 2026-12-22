@@ -47,8 +47,8 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "201" : {
+            "description" : "Đã đặt vé",
             "content" : {
               "*/*" : {
                 "schema" : {
@@ -1036,8 +1036,8 @@
           }
         } ],
         "responses" : {
-          "200" : {
-            "description" : "OK"
+          "204" : {
+            "description" : "Đã hủy vé; không có response body"
           }
         }
       }

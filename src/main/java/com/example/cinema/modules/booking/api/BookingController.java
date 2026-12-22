@@ -1,6 +1,7 @@
 package com.example.cinema.modules.booking.api;
 
 import com.example.cinema.modules.booking.business.BookingService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -27,6 +28,7 @@ public class BookingController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Đã đặt vé")
     public ResponseEntity<BookingDetailResponse> create(
             @RequestBody CreateBookingRequest request,
             @AuthenticationPrincipal UUID userId
@@ -53,6 +55,7 @@ public class BookingController {
     }
 
     @DeleteMapping("/{bookingId}")
+    @ApiResponse(responseCode = "204", description = "Đã hủy vé; không có response body")
     public ResponseEntity<Void> cancel(
             @PathVariable UUID bookingId,
             @AuthenticationPrincipal UUID userId
