@@ -45,7 +45,7 @@ k6 run --include-system-env-vars load-test/booking.js
 
 ## Đặt/hủy liên tục và danh sách vé
 
-`booking-write.js` đặt rồi hủy vé liên tục, không nghỉ giữa các lượt. Mỗi VU giữ một nhóm ghế riêng, mặc định 8 ghế mỗi vé (đổi bằng `SEATS_PER_BOOKING`); 38 VU dùng chung một suất chiếu trong phòng 304 ghế. Throughput chỉ tính request đặt vé.
+`booking-write.js` đặt rồi hủy vé liên tục, không nghỉ giữa các lượt. Mỗi VU giữ một nhóm ghế riêng, mặc định 8 ghế mỗi vé (đổi bằng `SEATS_PER_BOOKING`); 38 VU dùng chung một suất chiếu trong phòng 304 ghế, warm-up và pha đo dùng suất riêng. Throughput chỉ tính request đặt vé.
 
 `booking-list.js` đọc danh sách vé của 10 user, mỗi user có sẵn 20 vé do `seed.mjs` tạo.
 
@@ -55,6 +55,12 @@ Hai kịch bản này và `movie-read` chạy được tới 400 VU để tìm �
 python load-test/run-baseline.py --scenario booking-write --levels 50 100 200 400 --api-pid "$API_PID" --database-pid "$DATABASE_PID"
 python load-test/run-baseline.py --scenario booking-list --levels 50 100 200 400 --api-pid "$API_PID" --database-pid "$DATABASE_PID"
 ~~~
+
+## So sánh trước/sau Pha 2 trên Kaggle
+
+`cinema-kaggle-phase2.ipynb` build và đo bốn phiên bản `phase-1-baseline`, `5ac06e8`, `lock-before`, `lock-after` trong cùng một phiên. Đặt **Accelerator = None**, **Internet = On**, rồi chạy bằng **Save Version → Save & Run All**; cấu hình mặc định mất khoảng 7 giờ. Tải `phase2-results.zip` và `phase2-summary.csv` ở mục Output.
+
+`cinema-kaggle-cpu.ipynb` là notebook của lần đo Pha 1.
 
 ## Tranh ghế
 

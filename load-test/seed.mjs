@@ -47,7 +47,7 @@ if(full) {
     const rows=Array.from({length:19},(_,index)=>({row:String.fromCharCode(65+index),from:1,to:16,type:'STANDARD'}));
     const writeRoom=await api('POST','/api/v1/admin/auditoriums',{name:prefix+'-write',seatLayout:rows},admin,201);
     const writeShowtimes=[];
-    for(let index=0;index<13;index++) {
+    for(let index=0;index<25;index++) {
         writeShowtimes.push(await api('POST','/api/v1/admin/showtimes',{movieId:saved.movieIds.at(-1),auditoriumId:writeRoom.id,
             startsAt:new Date(start.getTime()+index*3*3600000).toISOString(),basePrice:90000},admin,201));
     }

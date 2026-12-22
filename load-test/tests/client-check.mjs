@@ -14,7 +14,7 @@ const loadUsers=Array.from({length:6},(_,index)=>({userId:id(100+index),token:'u
 const contenders=Array.from({length:3},(_,index)=>({userId:id(300+index),token:'contender-'+index}));
 const saved={movieIds:[id(1)],showtimeId:id(2),showtimeDate:'2026-10-29',contentionShowtimeId:id(3),
     contentionSeatIds:Array.from({length:9},(_,index)=>id(4+index)),loadUsers,contenders,
-    writeShowtimeIds:[id(400)],writeSeatIds:Array.from({length:24},(_,index)=>id(500+index)),
+    writeShowtimeIds:[id(400),id(401)],writeSeatIds:Array.from({length:24},(_,index)=>id(500+index)),
     bookingsPerListUser:1,listUsers:[{userId:id(600),token:'list-user'}]};
 let mode='normal',sequence=1000,wrongOwner=0,created=0,movieCreated=0;
 const bookings=new Map();

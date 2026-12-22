@@ -130,12 +130,19 @@ def main():
     parser.add_argument("--k6", default=os.environ.get("K6", "k6"))
     parser.add_argument("--levels", type=int, nargs="+", default=(10, 25, 50))
     parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--run", type=int, help="run only this repeat number, to interleave API versions")
+    parser.add_argument("--label", help="name of the API version being measured")
+    parser.add_argument("--warmup-seconds", type=int, default=30)
+    parser.add_argument("--duration-seconds", type=int, default=120)
+    parser.add_argument("--no-raw", action="store_true", help="skip the raw k6 output, which is very large at high load")
     parser.add_argument("--api-pid", type=int, default=int(os.environ.get("API_PID", "0")))
     parser.add_argument("--database-pid", type=int, default=int(os.environ.get("DATABASE_PID", "0")))
     args = parser.parse_args()
     max_level = 50 if args.scenario in ("booking", "contention") else 400
     if args.repeats < 3 or any(level < 1 or level > max_level for level in args.levels):
         parser.error(f"use at least three repeats and VU levels from 1 to {max_level}")
+    if args.run is not None and not 1 <= args.run <= args.repeats:
+        parser.error("--run must be from 1 to --repeats")
     if args.scenario == "contention" and len(args.levels) * args.repeats > 9:
         parser.error("contention fixture has nine independent seats; use the default 10/25/50 levels and three repeats")
     if not pathlib.Path("/proc/self/stat").exists():
@@ -147,17 +154,20 @@ def main():
         parser.error("commit source and load-test scripts first so the report identifies the measured revision")
 
     run_root = LOAD / "results" / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+    if args.label:
+        run_root = run_root.with_name(f"{run_root.name}-{args.label}")
     run_root.mkdir(parents=True, exist_ok=False)
     cpu_count = os.cpu_count() or 1
     cpu_quota, memory_limit_mib = cgroup_limits()
     metadata = {
         "collectedAtUtc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "gitCommit": commit,
+        "apiVersion": args.label,
         "scenario": args.scenario,
         "levels": args.levels,
         "repeats": args.repeats,
-        "warmupSeconds": 30 if args.scenario in SUSTAINED else 0,
-        "measureSeconds": 120 if args.scenario in SUSTAINED else "one iteration per VU",
+        "warmupSeconds": args.warmup_seconds if args.scenario in SUSTAINED else 0,
+        "measureSeconds": args.duration_seconds if args.scenario in SUSTAINED else "one iteration per VU",
         "cpuModel": cpu_model(),
         "logicalCpuCount": cpu_count,
         "containerCpuQuota": cpu_quota,
@@ -174,9 +184,9 @@ def main():
     }
     (run_root / "environment.json").write_text(json.dumps(metadata, indent=2) + "\n")
 
-    contention_index = 0
-    for level in args.levels:
-        for repeat in range(1, args.repeats + 1):
+    repeats = [args.run] if args.run else range(1, args.repeats + 1)
+    for level_index, level in enumerate(args.levels):
+        for repeat in repeats:
             name = f"{args.scenario}-{level}vu-run{repeat}"
             raw_path = run_root / f"{name}-raw.json"
             summary_path = run_root / f"{name}.json"
@@ -184,15 +194,16 @@ def main():
             env = os.environ.copy()
             env.update({
                 "VUS": str(level),
-                "WARMUP_SECONDS": "30" if args.scenario in SUSTAINED else "0",
-                "DURATION_SECONDS": "120" if args.scenario in SUSTAINED else "1",
+                "WARMUP_SECONDS": str(args.warmup_seconds) if args.scenario in SUSTAINED else "0",
+                "DURATION_SECONDS": str(args.duration_seconds) if args.scenario in SUSTAINED else "1",
                 "GIT_COMMIT": commit,
                 "SUMMARY_PATH": str(summary_path),
             })
             if args.scenario == "contention":
-                contention_index += 1
-                env["CONTENTION_RUN_INDEX"] = str(contention_index)
-            command = [args.k6, "run", "--quiet", "--include-system-env-vars", "--out", f"json={raw_path}", str(LOAD / f"{args.scenario}.js")]
+                env["CONTENTION_RUN_INDEX"] = str(level_index * args.repeats + repeat)
+            command = [args.k6, "run", "--quiet", "--include-system-env-vars", str(LOAD / f"{args.scenario}.js")]
+            if not args.no_raw:
+                command[2:2] = ["--out", f"json={raw_path}"]
             with (run_root / f"{name}.log").open("w") as stdout, \
                     (run_root / f"{name}-error.log").open("w") as stderr, \
                     resource_path.open("w", newline="") as resource_file:
@@ -206,9 +217,10 @@ def main():
                                                      previous, previous_time, cpu_count)
                     time.sleep(1)
                 code = process.wait()
-            if code:
+            thresholds_failed = code == 99 and args.scenario in SUSTAINED
+            if code and not thresholds_failed:
                 raise SystemExit(f"k6 failed for {name}; inspect logs in {run_root}")
-            print(f"Completed {name}", flush=True)
+            print(f"Completed {name}" + (" (thresholds failed)" if thresholds_failed else ""), flush=True)
     print(f"Results: {run_root}")
 
 
