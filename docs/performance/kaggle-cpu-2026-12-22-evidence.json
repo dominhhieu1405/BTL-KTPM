@@ -1,0 +1,73 @@
+{
+  "measuredDateLocal": "2026-12-22",
+  "timezone": "Asia/Saigon",
+  "sourceArchive": "phase2-results.zip",
+  "archiveSha256": "ab3f51b7e65dd072f96e4375369fa2109dd94f0522c35c4efc65601f5c0f6b26",
+  "loadTestCommit": "377e8193ab8fbb7637703932d4dd149d1ce0cf9e",
+  "versions": {
+    "phase-1": "786d97aa4ebba3908e5f929763f6ebe109b008be",
+    "cache": "5ac06e89e3cdacfd4a38423699fb2a605fa95487",
+    "lock-before": "465bb707eda3ee30513bf8ca5d593a802981bba2",
+    "lock-after": "6d071a95fe24f66451f91ad4955b0da2fe70ad09"
+  },
+  "environment": {
+    "cpuModel": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "logicalCpuCount": 4,
+    "containerCpuQuota": 4.0,
+    "totalRamMiB": 32098.8,
+    "containerRamLimitMiB": 30720.0,
+    "os": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "k6": "k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)",
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+    "resourceNote": "summed RSS can double-count shared pages; CPU is normalized to logical CPUs"
+  },
+  "levels": [
+    50,
+    100,
+    200,
+    400
+  ],
+  "rounds": 3,
+  "warmupSeconds": 30,
+  "measureSeconds": 120,
+  "thresholds": {
+    "readP95Ms": 500,
+    "bookingP95Ms": 1000,
+    "technicalErrorRate": 0.01,
+    "businessErrorRate": 0.01
+  },
+  "contentionDbCheck": [
+    {
+      "version": "lock-before",
+      "round": 1,
+      "doubleBookedSeats": 0
+    },
+    {
+      "version": "lock-after",
+      "round": 1,
+      "doubleBookedSeats": 0
+    },
+    {
+      "version": "lock-after",
+      "round": 2,
+      "doubleBookedSeats": 0
+    },
+    {
+      "version": "lock-before",
+      "round": 2,
+      "doubleBookedSeats": 0
+    },
+    {
+      "version": "lock-before",
+      "round": 3,
+      "doubleBookedSeats": 0
+    },
+    {
+      "version": "lock-after",
+      "round": 3,
+      "doubleBookedSeats": 0
+    }
+  ]
+}

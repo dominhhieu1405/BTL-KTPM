@@ -25,4 +25,4 @@ Không bỏ hẳn khóa, vì khi đó có thể đặt được vé vào suất 
 - Tính đúng đắn phụ thuộc vào unique index, không được xóa index này.
 - Hủy suất phải chờ các booking đang ghi dở của suất đó xong.
 
-Các tình huống đặt vé cùng lúc có test trong `BookingConcurrencyIntegrationTest`. Hai bản để so sánh hiệu năng là tag `lock-before` và `lock-after`.
+Các tình huống đặt vé cùng lúc có test trong `BookingConcurrencyIntegrationTest`. Hai bản để so sánh hiệu năng là tag `lock-before` và `lock-after`, kết quả đo nằm trong [báo cáo Pha 2](../bao-cao-pha-2.md).

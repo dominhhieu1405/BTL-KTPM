@@ -174,7 +174,7 @@ Invoke-WebRequest http://localhost:8080/v3/api-docs -OutFile docs/openapi.json
 
 Lệnh `verify` chạy unit test, API test, architecture test và integration test PostgreSQL bằng Testcontainers. Docker phải hoạt động khi chạy toàn bộ bộ test. GitHub Actions cũng chạy `mvn verify` và kiểm tra Docker image có build được hay không.
 
-## 7. Kiểm thử tải trên Kaggle CPU
+## 7. Kiểm thử tải Pha 1 trên Kaggle CPU
 
 Kiểm thử trên Kaggle CPU (4 vCPU, 30 GiB RAM), Java 21 và PostgreSQL 16. Hai kịch bản **Movie Read** và **Booking** chạy ở mức 10/25/50 người dùng ảo (VU), mỗi mức 3 lượt; mỗi lượt warm-up 30 giây, đo 120 giây và think time 100 ms. API, database và k6 cùng chạy trong một phiên Kaggle.
 
@@ -191,13 +191,26 @@ Bảng dưới là **median của ba lượt**; độ trễ tính bằng mili gi
 
 **18/18 lượt đạt ngưỡng k6**; lỗi kỹ thuật và nghiệp vụ thực tế đều 0%. Ngưỡng đánh giá là GET p95 < 500 ms, POST booking p95 < 1.000 ms và tỷ lệ mỗi loại lỗi < 1%.
 
-Kết quả áp dụng cho điều kiện tải đã đo; chưa xác định tải bão hòa. Kịch bản tranh ghế (contention) chưa được chạy.
+Kết quả áp dụng cho điều kiện tải đã đo; chưa xác định tải bão hòa. Kịch bản tranh ghế (contention) chưa được chạy ở Pha 1.
 
 [CSV 18 lượt](docs/performance/kaggle-cpu-2026-10-29-summary.csv) · [Môi trường và ngưỡng từng lượt](docs/performance/kaggle-cpu-2026-10-29-evidence.json) · [Notebook](load-test/cinema-kaggle-cpu.ipynb) · [Hướng dẫn chạy k6](load-test/README.md)
+
+## 8. Kết quả Pha 2
+
+Pha 2 bỏ các truy vấn thừa, cache phim, chuyển sang hủy vé mềm và đổi khóa khi đặt vé. Bảng dưới so sánh ở 400 VU, đo trong cùng một phiên Kaggle, lấy trung vị ba lượt:
+
+| Kịch bản | Pha 1 (req/s) | Pha 2 (req/s) | Pha 1 p95 (ms) | Pha 2 p95 (ms) |
+|---|---:|---:|---:|---:|
+| Xem phim | 1.242 | 2.648 | 417 | 103 |
+| Danh sách vé | 334 | 1.911 | 1.453 | 166 |
+| Đặt vé rồi hủy | 154 | 287 | 2.248 | 1.333 |
+
+Không lượt nào có request lỗi và không có ghế nào bị đặt trùng. Đặt vé ở 400 VU vẫn chưa đạt mục tiêu p95 dưới 1.000 ms. Lý do của từng thay đổi và kết quả đầy đủ nằm trong [báo cáo Pha 2](docs/bao-cao-pha-2.md).
 
 ## 9. Tài liệu liên quan
 
 - [Đặc tả hệ thống](docs/SPEC.md)
+- [Báo cáo Pha 2](docs/bao-cao-pha-2.md)
 - [Quyết định kiến trúc modular monolith](docs/adr/001-modular-monolith-3-tier.md)
 - [Quyết định khóa khi đặt vé](docs/adr/002-khoa-chia-se-khi-dat-ve.md)
 - [Quyết định cache phim](docs/adr/003-cache-phim.md)
