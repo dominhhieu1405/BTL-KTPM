@@ -51,7 +51,7 @@ Identity -> JWT principal dùng chung cho các API được bảo vệ
 
 - Theater lấy thông tin phim qua `MovieModuleApi`.
 - Booking lấy snapshot suất chiếu và ghế qua `ShowtimeModuleApi`.
-- Booking cung cấp guard để Theater không hủy suất chiếu đã có booking.
+- Booking cung cấp guard để Theater không hủy suất chiếu còn booking chưa hủy.
 - Luật phụ thuộc giữa các package được kiểm tra bằng ArchUnit.
 
 Cấu trúc chính:
@@ -148,7 +148,7 @@ Invoke-WebRequest http://localhost:8080/v3/api-docs -OutFile docs/openapi.json
 | Theater | `POST` | `/api/v1/admin/auditoriums` | Admin | Tạo phòng chiếu và sinh các ghế từ seat layout |
 | Theater | `DELETE` | `/api/v1/admin/auditoriums/{id}` | Admin | Xóa mềm phòng nếu phòng không còn suất chiếu tương lai |
 | Theater | `POST` | `/api/v1/admin/showtimes` | Admin | Tạo suất chiếu, tính giờ kết thúc và kiểm tra trùng lịch |
-| Theater | `DELETE` | `/api/v1/admin/showtimes/{id}` | Admin | Hủy suất chiếu tương lai nếu chưa có booking |
+| Theater | `DELETE` | `/api/v1/admin/showtimes/{id}` | Admin | Hủy suất chiếu tương lai nếu không còn booking chưa hủy |
 | Theater | `GET` | `/api/v1/showtimes?movieId={uuid}&date=YYYY-MM-DD` | Public | Xem các suất `SCHEDULED` của một phim trong ngày UTC |
 | Theater | `GET` | `/api/v1/showtimes/{id}` | Public | Xem chi tiết suất chiếu, kể cả suất đã hủy hoặc kết thúc |
 | Booking | `GET` | `/api/v1/showtimes/{id}/seats` | Public | Xem sơ đồ ghế và trạng thái `AVAILABLE`/`BOOKED` của một suất |
@@ -199,3 +199,5 @@ Kết quả áp dụng cho điều kiện tải đã đo; chưa xác định t�
 
 - [Đặc tả hệ thống](docs/SPEC.md)
 - [Quyết định kiến trúc modular monolith](docs/adr/001-modular-monolith-3-tier.md)
+- [Quyết định khóa khi đặt vé](docs/adr/002-khoa-chia-se-khi-dat-ve.md)
+- [Quyết định cache phim](docs/adr/003-cache-phim.md)

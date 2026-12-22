@@ -1,6 +1,6 @@
 # Sơ đồ luồng nghiệp vụ hệ thống quản lý rạp phim
 
-Tài liệu mô tả luồng nghiệp vụ theo mã nguồn hiện tại, đối chiếu ngày 29/10/2026. Sơ đồ dùng Mermaid; mở file bằng trình xem Markdown hỗ trợ Mermaid để hiển thị.
+Tài liệu mô tả luồng nghiệp vụ theo mã nguồn hiện tại, đối chiếu ngày 22/12/2026. Sơ đồ dùng Mermaid; mở file bằng trình xem Markdown hỗ trợ Mermaid để hiển thị.
 
 ## 1. Phạm vi và tác nhân
 
@@ -98,7 +98,7 @@ flowchart TD
 flowchart TD
     B0([Nhận yêu cầu đặt ghế từ người dùng đã xác thực]) --> B1{Có mã người dùng, mã suất và 1 đến 8 mã ghế không rỗng, không trùng?}
     B1 -->|Không| E1[Từ chối dữ liệu đầu vào]
-    B1 -->|Có| B2[Khóa suất chiếu đến hết giao dịch và lấy thông tin ghế]
+    B1 -->|Có| B2[Giữ khóa chia sẻ trên suất chiếu đến hết giao dịch và lấy thông tin ghế]
     B2 --> B3{Suất tồn tại, SCHEDULED, chưa bắt đầu và có giá cơ bản dương?}
     B3 -->|Không| E2[Từ chối suất chiếu không hợp lệ]
     B3 -->|Có| B4{Đủ ghế yêu cầu, đúng phòng và có loại ghế hợp lệ?}
@@ -128,7 +128,7 @@ flowchart TD
 | Giá VIP | Bằng giá cơ bản nhân `1.20` |
 | Tổng tiền | Tổng giá đã chốt của từng ghế; giá ghế và tổng tiền làm tròn 2 chữ số thập phân, `HALF_UP` |
 | Nguồn giá | Hệ thống tự tính từ dữ liệu suất chiếu và loại ghế, không nhận giá do khách tự khai |
-| Chống đặt trùng | Khóa suất chiếu trong giao dịch; ràng buộc duy nhất cho cặp suất chiếu và ghế tại cơ sở dữ liệu |
+| Chống đặt trùng | Cơ sở dữ liệu không cho hai booking chưa hủy giữ cùng một ghế trong một suất; người đến sau nhận lỗi ghế đã được đặt |
 | Tính toàn vẹn | Booking và các ghế được lưu cùng giao dịch; lưu thất bại thì hoàn tác toàn bộ |
 
 **Lưu ý về thanh toán:** booking hiện được ghi nhận ngay khi lưu thành công và giữ ghế. Trường `paymentStatus` khởi tạo là `PENDING`, nhưng chưa có luồng thanh toán thật hay tự động hết hạn. Đây là trạng thái thanh toán, không phải trạng thái giữ ghế tạm.
@@ -144,7 +144,9 @@ flowchart TD
     C4 -->|Không| C5[Trả lỗi không tìm thấy]
     C4 -->|Có| C6{Thao tác yêu cầu}
     C6 -->|Xem| C7[Trả chi tiết booking và các ghế]
-    C6 -->|Hủy| C8[Xóa các ghế của booking và xóa booking trong cùng giao dịch]
+    C6 -->|Hủy| C13{Booking chưa hủy và còn ít nhất 30 phút trước giờ chiếu?}
+    C13 -->|Không| C14[Trả lỗi không thể hủy]
+    C13 -->|Có| C8[Chuyển booking sang CANCELLED và giải phóng ghế trong cùng giao dịch]
     C8 --> C9{Giao dịch thành công?}
     C9 -->|Không| C10[Hoàn tác và trả lỗi]
     C9 -->|Có| C11[Trả kết quả hủy thành công; ghế có thể được đặt lại]
@@ -152,9 +154,10 @@ flowchart TD
     C11 --> C12
     C5 --> C12
     C10 --> C12
+    C14 --> C12
 ```
 
-Hiện tại hủy booking là **xóa vật lý**, chưa lưu lịch sử với trạng thái `CANCELLED`. Mã nguồn chưa kiểm tra mốc hủy trước giờ chiếu 30 phút; không đưa điều kiện dự kiến này vào sơ đồ hiện trạng.
+Booking đã hủy vẫn được giữ lại, người dùng xem được trong danh sách của mình với trạng thái `CANCELLED`.
 
 ## 6. Luồng tạo và hủy suất chiếu của Admin
 
@@ -175,7 +178,7 @@ flowchart TD
     A1 -->|Hủy suất| A8[Chọn và khóa suất chiếu]
     A8 --> A9{Suất tồn tại, SCHEDULED và chưa bắt đầu?}
     A9 -->|Không| ERR
-    A9 -->|Có| A10{Còn booking của suất chiếu?}
+    A9 -->|Có| A10{Suất còn booking chưa hủy?}
     A10 -->|Có| A11[Từ chối hủy suất có booking]
     A10 -->|Không| A12[Chuyển suất sang CANCELLED]
     A12 --> DONE
@@ -185,8 +188,8 @@ flowchart TD
 
 - Admin cần chuẩn bị phim, phòng và sơ đồ ghế trước khi tạo suất; phim và phòng có thể được tạo theo thứ tự bất kỳ.
 - Phim được xóa mềm. Phòng cũng được xóa mềm và không được xóa khi còn suất `SCHEDULED` trong tương lai.
-- Tạo booking và hủy suất dùng chung cơ chế khóa suất chiếu để tránh đồng thời đặt thành công vào một suất vừa bị hủy.
-- Guard hủy suất hiện xem mọi booking còn lưu là booking đã xác nhận, kể cả khi `paymentStatus = PENDING`.
+- Tạo booking giữ khóa chia sẻ, hủy suất giữ khóa độc quyền trên cùng suất chiếu, nên không thể đặt thành công vào một suất vừa bị hủy.
+- Guard hủy suất tính mọi booking `CONFIRMED`, kể cả khi `paymentStatus = PENDING`.
 
 ## 7. Phân biệt hiện trạng và yêu cầu dự kiến
 
@@ -195,8 +198,8 @@ Một số nội dung trong tài liệu đặc tả/yêu cầu là định hư�
 | Nội dung | Hiện trạng dùng trong sơ đồ |
 |---|---|
 | Danh tính và quyền sở hữu booking | Đã lấy người dùng từ JWT; truy vấn xem/hủy theo cả mã booking và mã người dùng |
-| Hủy booking | Xóa vật lý và giải phóng ghế; chưa có hủy mềm hoặc mốc 30 phút |
-| Trạng thái booking | Chưa có trường trạng thái `CONFIRMED`/`CANCELLED`; booking còn lưu được coi là đã xác nhận |
+| Hủy booking | Hủy mềm và giải phóng ghế; phải hủy trước giờ chiếu ít nhất 30 phút |
+| Trạng thái booking | `CONFIRMED` hoặc `CANCELLED` |
 | Thanh toán | Có trường trạng thái thanh toán; chưa có quy trình thanh toán/hoàn tiền thật |
 | Giữ ghế tạm và hết hạn | Chưa triển khai |
 | Admin xem mọi booking | Chưa có endpoint riêng cho chức năng này |
@@ -207,7 +210,7 @@ Một số nội dung trong tài liệu đặc tả/yêu cầu là định hư�
 - [Xác thực và phân quyền](../src/main/java/com/example/cinema/config/SecurityConfig.java).
 - [Nghiệp vụ tài khoản](../src/main/java/com/example/cinema/modules/identity/business/IdentityService.java).
 - [API booking](../src/main/java/com/example/cinema/modules/booking/api/BookingController.java) và [nghiệp vụ booking](../src/main/java/com/example/cinema/modules/booking/business/BookingService.java).
-- [Lưu và xóa booking, kiểm tra booking khi hủy suất](../src/main/java/com/example/cinema/modules/booking/data/BookingRepositoryAdapter.java).
+- [Lưu và hủy booking, kiểm tra booking khi hủy suất](../src/main/java/com/example/cinema/modules/booking/data/BookingRepositoryAdapter.java).
 - [Nghiệp vụ suất chiếu](../src/main/java/com/example/cinema/modules/theater/business/ShowtimeService.java) và [nghiệp vụ phòng chiếu](../src/main/java/com/example/cinema/modules/theater/business/AuditoriumService.java).
 
 Khi tài liệu cũ và mã nguồn khác nhau, tài liệu này ưu tiên hành vi trong mã nguồn để mô tả luồng hiện tại.

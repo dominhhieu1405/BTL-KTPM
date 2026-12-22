@@ -7,11 +7,11 @@ Contract này là public business API nội bộ. Nguồn chuẩn là `ShowtimeM
 ```java
 ShowtimeSnapshot getShowtimeSnapshot(UUID showtimeId);
 Optional<ShowtimeSnapshot> findShowtime(UUID showtimeId);
-ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId);
+ShowtimeSnapshot lockShowtimeForBooking(UUID showtimeId, List<UUID> seatIds);
 List<SeatSnapshot> getSeatSnapshots(List<UUID> seatIds);
 ```
 
-- `ShowtimeSnapshot(showtimeId, auditoriumId, startsAt, basePrice, status, seats)` chứa toàn bộ sơ đồ ghế vật lý. Trạng thái: `ShowtimeState.SCHEDULED`, `CANCELLED`, `FINISHED`.
+- `ShowtimeSnapshot(showtimeId, auditoriumId, startsAt, basePrice, status, seats)` chứa toàn bộ sơ đồ ghế vật lý; riêng `lockShowtimeForBooking` chỉ trả các ghế được yêu cầu. Trạng thái: `ShowtimeState.SCHEDULED`, `CANCELLED`, `FINISHED`.
 - `SeatSnapshot(seatId, auditoriumId, rowLabel, seatNumber, type)` có loại `SeatKind.STANDARD` hoặc `VIP` và ID phòng để Booking đối chiếu.
 - Các record bất biến; danh sách ghế được sao chép bằng `List.copyOf`. Không trả entity JPA hay repository.
 - Suất không tồn tại: `getShowtimeSnapshot`/`lockShowtimeForBooking` trả `null`; `findShowtime` trả `Optional.empty()`. Các endpoint `GET /api/v1/showtimes/{id}` và `GET /api/v1/showtimes/{id}/seats` trả `404 SHOWTIME_NOT_FOUND`.
@@ -23,11 +23,11 @@ List<SeatSnapshot> getSeatSnapshots(List<UUID> seatIds);
 `BookingService.createBooking` chạy trong một transaction:
 
 1. Kiểm tra người đặt, ID suất, 1–8 ghế, ID null/trùng.
-2. Gọi `lockShowtimeForBooking`: khóa ghi hàng suất đến hết transaction. Method yêu cầu transaction đang hoạt động (`MANDATORY`).
-3. Gọi `getSeatSnapshots`; kiểm tra suất `SCHEDULED`, chưa bắt đầu và giá dương.
-4. Đối chiếu tập ID, `SeatSnapshot.auditoriumId` và sơ đồ suất.
+2. Gọi `lockShowtimeForBooking`: giữ khóa chia sẻ trên hàng suất đến hết transaction và trả các ghế được yêu cầu. Method yêu cầu transaction đang hoạt động (`MANDATORY`).
+3. Kiểm tra suất `SCHEDULED`, chưa bắt đầu và giá dương.
+4. Đối chiếu tập ID ghế và `SeatSnapshot.auditoriumId`.
 5. Kiểm tra ghế đã đặt; tính giá STANDARD = basePrice, VIP = basePrice × 1.20, scale 2/HALF_UP; lưu booking cùng ghế.
-6. Commit và giải phóng khóa. Unique constraint ghế tại database tiếp tục bảo vệ đặt trùng.
+6. Commit và giải phóng khóa. Khóa chia sẻ không chặn các booking khác, nên việc chống trùng ghế dựa vào unique index `uq_active_showtime_seat`. Trùng ghế trả `409 SEAT_ALREADY_BOOKED`.
 
 `getShowtimeSnapshot` và `findShowtime` dành cho truy vấn chỉ đọc, không thay thế method khóa khi tạo booking.
 
@@ -35,9 +35,9 @@ List<SeatSnapshot> getSeatSnapshots(List<UUID> seatIds);
 
 Theater định nghĩa port `ShowtimeCancellationGuard.checkCancellationAllowed(UUID)`. Booking triển khai bằng `BookingShowtimeCancellationGuard`, chỉ dùng repository Booking. Theater không import package Booking.
 
-`ShowtimeService.cancel` khóa cùng hàng suất mà Booking sử dụng, kiểm tra `SCHEDULED` và chưa bắt đầu, gọi guard, rồi lưu `CANCELLED`. Có booking xác nhận trả `409 SHOWTIME_HAS_CONFIRMED_BOOKINGS`.
+`ShowtimeService.cancel` giữ khóa độc quyền trên hàng suất mà Booking sử dụng, kiểm tra `SCHEDULED` và chưa bắt đầu, gọi guard, rồi lưu `CANCELLED`. Có booking xác nhận trả `409 SHOWTIME_HAS_CONFIRMED_BOOKINGS`.
 
-Persistence Booking hiện chưa có cột trạng thái với các giá trị `CONFIRMED`/`CANCELLED`: mỗi booking đã lưu được xem là xác nhận và giữ ghế đến khi bị xóa theo luồng hiện có. `existsConfirmedByShowtimeId` kiểm tra sự tồn tại booking, độc lập với `payment_status` (`PENDING`/`PAID`/`FAILED`). Khi Booking bổ sung hủy mềm theo SPEC, module Booking phải đổi implementation sang lọc `CONFIRMED` và ghế chưa giải phóng; chữ ký Theater không đổi.
+`existsConfirmedByShowtimeId` chỉ tính booking `CONFIRMED`, không phụ thuộc `payment_status` (`PENDING`/`PAID`/`FAILED`). Booking đã hủy không ngăn việc hủy suất.
 
 Nếu đặt vé thắng khóa, hủy suất chờ commit rồi bị guard từ chối. Nếu hủy thắng khóa, đặt vé đọc lại `CANCELLED` rồi bị từ chối. Khi chạy Theater độc lập với `cinema.booking.enabled=false`, Booking guard không được đăng ký.
 

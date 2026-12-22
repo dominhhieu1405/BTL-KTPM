@@ -854,7 +854,7 @@
       "get" : {
         "tags" : [ "Movie" ],
         "summary" : "Danh sách phim",
-        "description" : "Cần đăng nhập. Sắp xếp createdAt giảm dần, rồi id giảm dần; không bao gồm phim đã xóa.",
+        "description" : "Public. Sắp xếp createdAt giảm dần, rồi id giảm dần; không bao gồm phim đã xóa.",
         "operationId" : "list_1",
         "parameters" : [ {
           "name" : "page",
@@ -925,17 +925,14 @@
               }
             }
           }
-        },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ]
+        }
       }
     },
     "/api/v1/movies/{movieId}" : {
       "get" : {
         "tags" : [ "Movie" ],
         "summary" : "Xem chi tiết phim",
-        "description" : "Cần đăng nhập. Phim đã xóa mềm được xem là không tồn tại.",
+        "description" : "Public. Phim đã xóa mềm được xem là không tồn tại.",
         "operationId" : "getById_1",
         "parameters" : [ {
           "name" : "movieId",
@@ -997,10 +994,7 @@
               }
             }
           }
-        },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ]
+        }
       }
     },
     "/api/v1/bookings/{bookingId}" : {
@@ -1174,6 +1168,14 @@
             "enum" : [ "PENDING", "PAID", "FAILED" ]
           },
           "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CONFIRMED", "CANCELLED" ]
+          },
+          "cancelledAt" : {
             "type" : "string",
             "format" : "date-time"
           }
@@ -1593,6 +1595,10 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CONFIRMED", "CANCELLED" ]
           }
         }
       }
